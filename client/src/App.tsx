@@ -12,6 +12,7 @@ import Markets from "@/pages/Markets";
 import Positions from "@/pages/Positions";
 import PropMarkets from "@/pages/PropMarkets";
 import PropMarketDetail from "@/pages/PropMarketDetail";
+import Docs from "@/pages/Docs";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/positions" component={Positions} />
       <Route path="/props" component={PropMarkets} />
       <Route path="/props/:id" component={PropMarketDetail} />
+      <Route path="/docs" component={Docs} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>

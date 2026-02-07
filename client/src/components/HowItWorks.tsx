@@ -1,24 +1,32 @@
-import { DollarSign, TrendingUp, Trophy } from "lucide-react";
+import { DollarSign, TrendingUp, Trophy, Shield, Zap, Users, PlusCircle, FileCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
 
 const steps = [
   {
-    icon: DollarSign,
-    title: "Place Your Bet",
+    icon: PlusCircle,
+    title: "Create or Browse Markets",
     description:
-      "Bet on any F1 team you believe will win the 2026 championship. Prices reflect market sentiment.",
+      "Anyone can create a binary prediction market on any topic - F1 races, crypto prices, sports outcomes, world events. Or browse existing markets and find one you have conviction on.",
   },
   {
-    icon: TrendingUp,
-    title: "Prices Adjust",
+    icon: DollarSign,
+    title: "Take a Position",
     description:
-      "As more people buy shares in a team, its price increases. Sell high or hold until the end of the season.",
+      "Stake USDC on the outcome you believe in. Prices adjust dynamically as more people take positions. F1 championship pools use LMSR pricing; prop markets use community-weighted odds.",
+  },
+  {
+    icon: Shield,
+    title: "ZK Proof Resolution",
+    description:
+      "When an outcome is known, anyone can submit a zero-knowledge proof to resolve the market. No single authority decides - cryptographic verification ensures trustless, tamper-proof outcomes.",
   },
   {
     icon: Trophy,
-    title: "Winner Takes Pool",
+    title: "Winners Take the Pot",
     description:
-      "When the season ends, shares of the winning team are worth $1. Shareholders split the entire prize pool.",
+      "Once verified, payouts are automatically distributed. Winners receive their proportional share of the total pot, sent directly to their Stellar wallets. No intermediaries.",
   },
 ];
 
@@ -27,13 +35,17 @@ export function HowItWorks() {
     <section id="how-it-works" className="border-t bg-card/50 py-12">
       <div className="mx-auto max-w-7xl px-4">
         <div className="mb-8 text-center">
-          <h2 className="text-2xl font-bold" data-testid="text-how-it-works-title">How It Works</h2>
-          <p className="mt-2 text-muted-foreground">
-            Simple prediction market mechanics for the 2026 F1 season
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1.5">
+            <Zap className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium">How Prophecy Works</span>
+          </div>
+          <h2 className="text-2xl font-bold md:text-3xl" data-testid="text-how-it-works-title">Prediction Markets, Reimagined</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-muted-foreground">
+            Prophecy combines the power of prediction markets with zero-knowledge proofs on Stellar for trustless, decentralized outcome verification.
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, index) => (
             <Card key={step.title} className="relative">
               <div className="absolute -top-3 left-4">
@@ -50,6 +62,15 @@ export function HowItWorks() {
               </CardContent>
             </Card>
           ))}
+        </div>
+
+        <div className="mt-8 text-center">
+          <Link href="/docs">
+            <Button variant="outline" data-testid="button-read-docs">
+              <FileCheck className="mr-2 h-4 w-4" />
+              Read Full Documentation
+            </Button>
+          </Link>
         </div>
       </div>
     </section>

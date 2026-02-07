@@ -154,10 +154,9 @@ export default function Home() {
 
       <footer className="border-t py-8">
         <div className="mx-auto max-w-7xl px-4 text-center text-sm text-muted-foreground">
-          <p>F1 Predict - Predictive Market Platform</p>
+          <p>Prophecy Markets - ZK Prediction Markets on Stellar</p>
           <p className="mt-1">
-            This is a demo application using virtual currency.
-            Not affiliated with Formula 1 or FIA.
+            Powered by zero-knowledge proofs for trustless market resolution on Stellar testnet.
           </p>
         </div>
       </footer>

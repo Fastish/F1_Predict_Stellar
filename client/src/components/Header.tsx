@@ -1,4 +1,4 @@
-import { Wallet, TrendingUp, Menu, Plus, Loader2, Briefcase, Zap } from "lucide-react";
+import { Wallet, TrendingUp, Menu, Plus, Loader2, Briefcase, Zap, BookOpen } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +38,7 @@ export function Header() {
           <Link href="/">
             <div className="flex items-center gap-2 hover-elevate cursor-pointer rounded-md px-2 py-1" data-testid="link-home">
               <TrendingUp className="h-6 w-6 text-primary" />
-              <span className="text-lg font-bold" data-testid="text-logo">F1 Predict</span>
+              <span className="text-lg font-bold" data-testid="text-logo">Prophecy</span>
             </div>
           </Link>
           
@@ -61,6 +61,16 @@ export function Header() {
               >
                 <Zap className="mr-1 h-4 w-4" />
                 Prop Markets
+              </Button>
+            </Link>
+            <Link href="/docs">
+              <Button
+                variant={location === "/docs" ? "secondary" : "ghost"}
+                size="sm"
+                data-testid="button-nav-docs"
+              >
+                <BookOpen className="mr-1 h-4 w-4" />
+                Docs
               </Button>
             </Link>
           </nav>
@@ -125,6 +135,17 @@ export function Header() {
                   >
                     <Zap className="mr-2 h-4 w-4" />
                     Prop Markets
+                  </Button>
+                </Link>
+                <Link href="/docs">
+                  <Button
+                    variant={location === "/docs" ? "secondary" : "ghost"}
+                    className="justify-start w-full"
+                    onClick={() => setMobileMenuOpen(false)}
+                    data-testid="button-mobile-nav-docs"
+                  >
+                    <BookOpen className="mr-2 h-4 w-4" />
+                    Docs
                   </Button>
                 </Link>
               </nav>

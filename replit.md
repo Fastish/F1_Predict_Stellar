@@ -1,8 +1,8 @@
-# F1 Predict - Predictive Market Platform
+# Prophecy Markets - ZK Prediction Market Platform
 
 ## Overview
 
-F1 Predict is a prediction market platform for the 2026 Formula 1 season. Users can buy shares in F1 teams, with prices adjusting based on market demand. When the season ends, shareholders of the winning team split the prize pool. The platform combines trading platform aesthetics (inspired by Robinhood/Coinbase) with Formula 1 racing energy.
+Prophecy Markets is a ZK prediction market platform built on Stellar blockchain for the Stellar ZK Gaming Hackathon. It supports two market types: (1) F1 2026 championship pools using LMSR pricing with USDC on testnet, and (2) user-created binary prop markets with ZK-verified resolution. Community members submit zero-knowledge proofs (Noir or RISC Zero) to resolve outcomes and trigger automated payouts on Stellar testnet. The platform features a modern purple/black theme with both light and dark mode support.
 
 ## User Preferences
 
