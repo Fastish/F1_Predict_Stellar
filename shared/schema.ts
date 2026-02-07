@@ -663,6 +663,7 @@ export const propMarkets = pgTable("prop_markets", {
   outcomeYesLabel: text("outcome_yes_label").notNull().default("Yes"),
   outcomeNoLabel: text("outcome_no_label").notNull().default("No"),
   category: text("category").notNull().default("general"),
+  resolutionSource: text("resolution_source"),
   stakeAmount: real("stake_amount").notNull().default(10),
   totalYesStake: real("total_yes_stake").notNull().default(0),
   totalNoStake: real("total_no_stake").notNull().default(0),
@@ -743,7 +744,8 @@ export const createPropMarketSchema = z.object({
   description: z.string().max(2000).optional(),
   outcomeYesLabel: z.string().min(1).max(100).default("Yes"),
   outcomeNoLabel: z.string().min(1).max(100).default("No"),
-  category: z.enum(["f1", "sports", "crypto", "politics", "general"]).default("general"),
+  category: z.enum(["sports", "crypto", "politics", "entertainment", "general"]).default("general"),
+  resolutionSource: z.string().min(10).max(500).optional(),
   stakeAmount: z.number().positive().default(10),
   expiresAt: z.string().optional(),
 });

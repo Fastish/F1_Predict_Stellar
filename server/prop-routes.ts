@@ -82,7 +82,7 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.errors });
       }
 
-      const { creatorId, question, description, outcomeYesLabel, outcomeNoLabel, category, stakeAmount, expiresAt } = parsed.data;
+      const { creatorId, question, description, outcomeYesLabel, outcomeNoLabel, category, resolutionSource, stakeAmount, expiresAt } = parsed.data;
 
       const user = await storage.getUser(creatorId);
       if (!user) {
@@ -96,6 +96,7 @@ export function registerPropRoutes(app: Express): void {
         outcomeYesLabel,
         outcomeNoLabel,
         category,
+        resolutionSource: resolutionSource || null,
         stakeAmount,
         status: "open",
         totalYesStake: 0,

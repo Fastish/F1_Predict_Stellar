@@ -27,6 +27,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useWallet } from "@/context/WalletContext";
+import { useMarket } from "@/context/MarketContext";
 import {
   ArrowLeft,
   DollarSign,
@@ -77,6 +78,7 @@ interface PropMarketDetail {
   outcomeYesLabel: string;
   outcomeNoLabel: string;
   category: string;
+  resolutionSource: string | null;
   stakeAmount: number;
   totalYesStake: number;
   totalNoStake: number;
@@ -111,8 +113,10 @@ export default function PropMarketDetail() {
   const [proofData, setProofData] = useState("");
   const [isResolving, setIsResolving] = useState(false);
 
+  const { userId } = useMarket();
   const { data: user } = useQuery<{ id: string; username: string; balance: number }>({
-    queryKey: ["/api/user/guest"],
+    queryKey: ["/api/users", userId],
+    enabled: !!userId,
   });
 
   const { data: market, isLoading } = useQuery<PropMarketDetail>({
@@ -139,7 +143,7 @@ export default function PropMarketDetail() {
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/user/guest"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
       toast({ title: "Position Taken", description: `You bet $${amount} on "${betOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}"` });
       setBetOpen(false);
     } catch (error: any) {
@@ -249,7 +253,16 @@ export default function PropMarketDetail() {
                 {market.question}
               </h1>
               {market.description && (
-                <p className="text-muted-foreground mb-4">{market.description}</p>
+                <p className="text-muted-foreground mb-2">{market.description}</p>
+              )}
+              {market.resolutionSource && (
+                <div className="flex items-start gap-2 rounded-md bg-primary/5 border border-primary/10 px-3 py-2 mb-4">
+                  <FileCheck className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Resolution Source</p>
+                    <p className="text-sm" data-testid="text-resolution-source">{market.resolutionSource}</p>
+                  </div>
+                </div>
               )}
 
               {isResolved && market.resolvedOutcome && (

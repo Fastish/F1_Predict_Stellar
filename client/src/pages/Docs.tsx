@@ -177,7 +177,11 @@ export default function Docs() {
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
-                  <span>Choose a category (Sports, Crypto, Politics, General)</span>
+                  <span>Choose a category (Sports, Crypto, Politics, Entertainment, General)</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
+                  <span>Set a <span className="font-semibold text-foreground">Resolution Source</span> - this tells resolvers exactly where the truth comes from (e.g. "CoinGecko BTC/USD price at 11:59 PM UTC on March 31, 2026")</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />

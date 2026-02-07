@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useWallet } from "@/context/WalletContext";
+import { useMarket } from "@/context/MarketContext";
 import { Link } from "wouter";
 import {
   Plus,
@@ -49,6 +50,7 @@ interface PropMarket {
   outcomeYesLabel: string;
   outcomeNoLabel: string;
   category: string;
+  resolutionSource: string | null;
   stakeAmount: number;
   totalYesStake: number;
   totalNoStake: number;
@@ -176,11 +178,14 @@ export default function PropMarkets() {
   const [yesLabel, setYesLabel] = useState("Yes");
   const [noLabel, setNoLabel] = useState("No");
   const [marketCategory, setMarketCategory] = useState("general");
+  const [resolutionSource, setResolutionSource] = useState("");
   const [stakeAmount, setStakeAmount] = useState("10");
   const [isCreating, setIsCreating] = useState(false);
 
+  const { userId } = useMarket();
   const { data: user } = useQuery<{ id: string; username: string; balance: number }>({
-    queryKey: ["/api/user/guest"],
+    queryKey: ["/api/users", userId],
+    enabled: !!userId,
   });
 
   const { data: markets = [], isLoading } = useQuery<PropMarket[]>({
@@ -215,6 +220,7 @@ export default function PropMarkets() {
         outcomeYesLabel: yesLabel || "Yes",
         outcomeNoLabel: noLabel || "No",
         category: marketCategory,
+        resolutionSource: resolutionSource || undefined,
         stakeAmount: parseFloat(stakeAmount) || 10,
       });
 
@@ -223,6 +229,7 @@ export default function PropMarkets() {
       setCreateOpen(false);
       setQuestion("");
       setDescription("");
+      setResolutionSource("");
       setYesLabel("Yes");
       setNoLabel("No");
       setStakeAmount("10");
@@ -385,6 +392,18 @@ export default function PropMarkets() {
                 className="resize-none"
                 data-testid="input-market-description"
               />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1 block">Resolution Source (optional)</label>
+              <Textarea
+                placeholder="e.g. CoinGecko BTC/USD price at 11:59 PM UTC on March 31, 2026"
+                value={resolutionSource}
+                onChange={(e) => setResolutionSource(e.target.value)}
+                className="resize-none"
+                data-testid="input-resolution-source"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Define where the truth comes from so ZK proofs can verify the outcome.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
