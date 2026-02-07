@@ -8,13 +8,13 @@ const steps = [
     icon: PlusCircle,
     title: "Create or Browse Markets",
     description:
-      "Anyone can create a binary prediction market on any topic - F1 races, crypto prices, sports outcomes, world events. Or browse existing markets and find one you have conviction on.",
+      "Anyone can create a binary prediction market on any topic - crypto prices, sports outcomes, world events, and more. Or browse existing markets and find one you have conviction on.",
   },
   {
     icon: DollarSign,
     title: "Take a Position",
     description:
-      "Stake USDC on the outcome you believe in. Prices adjust dynamically as more people take positions. F1 championship pools use LMSR pricing; prop markets use community-weighted odds.",
+      "Stake USDC on the outcome you believe in. Odds adjust dynamically as more people take positions based on community-weighted pricing.",
   },
   {
     icon: Shield,

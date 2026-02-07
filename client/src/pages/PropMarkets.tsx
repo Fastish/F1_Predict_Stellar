@@ -67,10 +67,10 @@ interface PropMarket {
 
 const CATEGORIES = [
   { value: "all", label: "All Markets" },
-  { value: "f1", label: "F1" },
   { value: "sports", label: "Sports" },
   { value: "crypto", label: "Crypto" },
   { value: "politics", label: "Politics" },
+  { value: "entertainment", label: "Entertainment" },
   { value: "general", label: "General" },
 ];
 
@@ -256,7 +256,13 @@ export default function PropMarkets() {
                 Create predictions on anything. Community members verify outcomes with zero-knowledge proofs. Winners take the pot.
               </p>
             </div>
-            <Button onClick={() => setCreateOpen(true)} data-testid="button-create-market">
+            <Button onClick={() => {
+              if (!walletAddress) {
+                toast({ title: "Wallet Required", description: "Please connect your Stellar wallet before creating a market.", variant: "destructive" });
+                return;
+              }
+              setCreateOpen(true);
+            }} data-testid="button-create-market">
               <Plus className="mr-2 h-4 w-4" />
               Create Market
             </Button>
@@ -307,7 +313,13 @@ export default function PropMarkets() {
                   <CardContent className="flex flex-col items-center justify-center py-12">
                     <AlertCircle className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground mb-4">No open markets yet. Be the first to create one.</p>
-                    <Button onClick={() => setCreateOpen(true)} data-testid="button-create-first">
+                    <Button onClick={() => {
+                      if (!walletAddress) {
+                        toast({ title: "Wallet Required", description: "Please connect your Stellar wallet before creating a market.", variant: "destructive" });
+                        return;
+                      }
+                      setCreateOpen(true);
+                    }} data-testid="button-create-first">
                       <Plus className="mr-2 h-4 w-4" />
                       Create Market
                     </Button>
@@ -355,7 +367,7 @@ export default function PropMarkets() {
             <div>
               <label className="text-sm font-medium mb-1 block">Question</label>
               <Textarea
-                placeholder="Will Ferrari win the 2026 Constructors Championship?"
+                placeholder="Will Bitcoin exceed $100k by end of Q1 2026?"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 className="resize-none"
@@ -404,10 +416,10 @@ export default function PropMarkets() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="f1">F1</SelectItem>
                     <SelectItem value="sports">Sports</SelectItem>
                     <SelectItem value="crypto">Crypto</SelectItem>
                     <SelectItem value="politics">Politics</SelectItem>
+                    <SelectItem value="entertainment">Entertainment</SelectItem>
                     <SelectItem value="general">General</SelectItem>
                   </SelectContent>
                 </Select>

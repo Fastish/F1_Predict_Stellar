@@ -2,7 +2,7 @@
 
 ## Overview
 
-Prophecy Markets is a ZK prediction market platform built on Stellar blockchain for the Stellar ZK Gaming Hackathon. It supports two market types: (1) F1 2026 championship pools using LMSR pricing with USDC on testnet, and (2) user-created binary prop markets with ZK-verified resolution. Community members submit zero-knowledge proofs (Noir or RISC Zero) to resolve outcomes and trigger automated payouts on Stellar testnet. The platform features a modern purple/black theme with both light and dark mode support.
+Prophecy Markets is a ZK prediction market platform built on Stellar blockchain for the Stellar ZK Gaming Hackathon. Users create binary prediction markets (prop markets) on any topic - crypto, sports, politics, entertainment, and more. Community members submit zero-knowledge proofs (Noir or RISC Zero) to resolve outcomes and trigger automated payouts on Stellar testnet. The platform features a modern purple/black theme with both light and dark mode support. Wallet connection is required to create markets.
 
 ## User Preferences
 
@@ -13,10 +13,10 @@ Preferred communication style: Simple, everyday language.
 ### Frontend Architecture
 - **Framework**: React with TypeScript, bundled with Vite
 - **Routing**: Wouter (lightweight React router)
-- **State Management**: React Context (ThemeContext, MarketContext) combined with TanStack React Query for server state
+- **State Management**: React Context (ThemeContext, MarketContext, WalletContext) combined with TanStack React Query for server state
 - **UI Components**: shadcn/ui component library built on Radix UI primitives
 - **Styling**: Tailwind CSS with custom design tokens (CSS variables for theming)
-- **Design System**: DM Sans font, custom color palette supporting light/dark modes, spacing units of 2/4/6/12
+- **Design System**: Inter/DM Sans font, custom purple color palette supporting light/dark modes
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express
@@ -26,49 +26,32 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Storage
 - **Database**: PostgreSQL via Drizzle ORM
-- **Schema Location**: `shared/schema.ts` - defines users, teams, holdings, and transactions tables
+- **Schema Location**: `shared/schema.ts`
 - **Migrations**: Drizzle Kit with `db:push` command
 
 ### Key Data Models
-- **Users**: Account with balance (deprecated - using wallet USDC), optional walletAddress for Freighter wallet linking
-- **Teams**: 11 F1 teams for 2026 season (Red Bull, Ferrari, Mercedes, McLaren, Aston Martin, Alpine, Williams, RB, Audi, Haas, Cadillac)
-- **Drivers**: 22 F1 drivers for 2026 season with team associations
-- **ChampionshipPools**: LMSR-based prediction pools (team championship, driver championship)
-  - Uses Logarithmic Market Scoring Rule (LMSR) for automated market making
-  - Prices automatically adjust based on shares sold per outcome
-  - Liquidity parameter controls price sensitivity
-- **PoolPositions**: User holdings within championship pools (shares per outcome)
-- **PoolTrades**: Ledger of all pool buy/sell transactions with LMSR pricing
-- **PoolPayouts**: Prize distributions when pools are resolved
-- **Seasons**: Tracks season state (active/concluded), winning team, prize pool
-
-### Trading System (LMSR Pools)
-The platform uses LMSR (Logarithmic Market Scoring Rule) pools for prediction markets:
-- **Pool Types**: Team Championship, Driver Championship
-- **Pricing**: Automated via LMSR formula - prices sum to ~$1 across all outcomes
-- **API**: `/api/pools/*` endpoints in `pool-routes.ts`
-- **Price Calculation**: `price = exp(shares_i/b) / sum(exp(shares_j/b))` where b=liquidity parameter
-
-Legacy CLOB (Central Limit Order Book) system exists in `server/routes.ts` at `/api/clob/*` but is deprecated. The LMSR pool system provides better liquidity and simpler UX.
+- **Users**: Account with balance, optional walletAddress for Stellar wallet linking
+- **PropMarkets**: User-created binary prediction markets with ZK-verified resolution
+- **PropPositions**: User stakes in prop markets (yes/no sides)
+- **PropResolutions**: ZK proof submissions for market resolution
+- **PropPayouts**: Winner payouts after market resolution
 
 ### Application Flow
 1. Guest users are auto-created on first visit (stored in localStorage)
-2. Users browse team market with real-time prices
-3. Users must connect a Stellar wallet (Freighter, xBull, Albedo, Lobstr, etc.) before purchasing shares
-4. Wallet linking validates: address format, account existence on Stellar, USDC trustline
-5. Purchase shares through modal interface (wallet required)
-6. Portfolio tracks holdings, P&L, and total value
-7. Prize pool accumulates from all share purchases
-8. TeamValueChart displays price history over time
+2. Users browse prediction markets on the Prop Markets page
+3. Users connect a Stellar wallet to create markets (required)
+4. Users stake on market outcomes using demo credits
+5. Anyone can submit a ZK proof to resolve an open market
+6. Winners receive proportional payouts from the total pot
+7. Portfolio page tracks positions across all markets
 
-### Season Conclusion Flow (Admin)
-1. Create season via Admin Panel (2026 season)
-2. Users trade during active season
-3. Admin concludes season and declares winning team
-4. Trading is locked when season concludes
-5. Admin calculates payouts (distributes prize pool by share percentage)
-6. Admin distributes payouts - USDC sent to winners' Stellar wallets
-7. Winners receive USDC proportional to their shareholding in the winning team
+### Pages
+- `/` - Landing page with hero animation and how-it-works section
+- `/props` - Browse and create prediction markets
+- `/props/:id` - Individual market detail with staking and ZK resolution
+- `/positions` - User portfolio and position tracking
+- `/docs` - Platform documentation and guides
+- `/admin` - Admin panel (legacy)
 
 ## External Dependencies
 
@@ -79,52 +62,19 @@ Legacy CLOB (Central Limit Order Book) system exists in `server/routes.ts` at `/
 ### UI Libraries
 - Radix UI (full primitive suite for accessible components)
 - Recharts (for market statistics visualization)
-- Embla Carousel, react-day-picker, input-otp, vaul (drawer), react-resizable-panels
 
 ### Stellar/USDC Integration
 - @stellar/stellar-sdk for Stellar network operations
 - @creit-tech/stellar-wallets-kit for multi-wallet support (Freighter, xBull, Albedo, Lobstr, Rabet, Hana, Klever)
 - STELLAR_SECRET_KEY environment variable for testnet master wallet
-- Memo-based deposit tracking using user UUID (first 28 characters)
 - Demo credits with $5000 lifetime limit per user for testing
 
 ### Wallet Integration (Stellar Wallet Kit)
 The app uses Stellar Wallet Kit for multi-wallet support:
 - **WalletContext**: Manages wallet state, connection, disconnection, and transaction signing
 - **Supported Wallets**: xBull, Albedo, Freighter, Rabet, Lobstr, Hana, Klever
-- **Initialization**: Uses `defaultModules()` from `@creit-tech/stellar-wallets-kit/modules/utils`
+- **Wallet Required**: Creating markets requires a connected wallet
 - **State Persistence**: Wallet address saved to localStorage, restored on page load
-- **Event Handling**: Listens to `KitEventType.STATE_UPDATED` for connection/disconnection events
-
-### Secure Buy Order Flow (Nonce-Based Verification)
-@deprecated - This flow is for the legacy CLOB system. The active pool system uses demo credits for trading.
-
-Buy orders require USDC payment via signed Stellar transactions with server-side verification:
-
-1. **Build Transaction** (`POST /api/clob/orders/build-transaction`)
-   - Client sends order parameters (marketId, price, quantity, etc.)
-   - Server calculates required collateral = price × quantity
-   - Server generates secure 16-byte nonce and stores {userId, walletAddress, collateralAmount, orderDetails}
-   - Server builds unsigned USDC payment transaction and returns with nonce
-
-2. **Sign Transaction** (Client-side with Freighter)
-   - User signs the unsigned transaction in Freighter wallet
-   - Returns signed XDR
-
-3. **Submit Signed Transaction** (`POST /api/clob/orders/submit-signed`)
-   - Client sends {signedXdr, nonce} - NO orderDetails accepted
-   - Server looks up stored expectation by nonce, deletes immediately (single-use)
-   - Server verifies: source=stored wallet, destination=platform, asset=USDC, amount=stored collateral
-   - If verification passes, submits to Stellar network
-   - Credits user internal balance with stored collateralAmount
-   - Places order using stored orderDetails (not client-supplied)
-
-**Security Properties:**
-- Nonces are cryptographically random, single-use, and expire after 5 minutes
-- Order details come from server storage, not client request at submission
-- Transaction amount verified against server-stored expectation, not client-claimed values
-- Buy orders on legacy endpoint rejected - must use signed transaction flow
 
 ### Development Tools
 - Replit-specific plugins: vite-plugin-runtime-error-modal, vite-plugin-cartographer, vite-plugin-dev-banner
-- connect-pg-simple for PostgreSQL session storage (available but sessions not currently implemented)

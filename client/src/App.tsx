@@ -8,7 +8,6 @@ import { MarketProvider } from "@/context/MarketContext";
 import { WalletProvider } from "@/context/WalletContext";
 import Home from "@/pages/Home";
 import Admin from "@/pages/Admin";
-import Markets from "@/pages/Markets";
 import Positions from "@/pages/Positions";
 import PropMarkets from "@/pages/PropMarkets";
 import PropMarketDetail from "@/pages/PropMarketDetail";
@@ -19,7 +18,6 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/markets" component={Markets} />
       <Route path="/positions" component={Positions} />
       <Route path="/props" component={PropMarkets} />
       <Route path="/props/:id" component={PropMarketDetail} />

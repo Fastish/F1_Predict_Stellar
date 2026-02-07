@@ -13,7 +13,6 @@ import {
   PlusCircle,
   Wallet,
   ArrowRight,
-  FileCheck,
   Lock,
   Globe,
   CheckCircle,
@@ -66,7 +65,7 @@ export default function Docs() {
 
             <SectionCard title="What is Prophecy?" icon={Globe}>
               <p className="text-muted-foreground">
-                Prophecy Markets is a decentralized prediction market platform built on the Stellar blockchain. It lets anyone create binary prediction markets on any topic - from F1 race outcomes to crypto prices, sports results, world events, and more.
+                Prophecy Markets is a decentralized prediction market platform built on the Stellar blockchain. It lets anyone create binary prediction markets on any topic - crypto prices, sports results, world events, and more.
               </p>
               <p className="text-muted-foreground mt-3">
                 What makes Prophecy unique is its use of <span className="font-semibold text-foreground">zero-knowledge proofs</span> for market resolution. Instead of relying on a single oracle or admin, community members submit cryptographic proofs to verify outcomes. This creates a trustless, decentralized system where no single party controls the truth.
@@ -97,37 +96,23 @@ export default function Docs() {
                   <TrendingUp className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                   <div>
                     <p className="font-medium text-foreground text-sm">Dynamic Pricing</p>
-                    <p className="text-xs text-muted-foreground">LMSR and stake-weighted odds for fair pricing</p>
+                    <p className="text-xs text-muted-foreground">Stake-weighted odds for fair, transparent pricing</p>
                   </div>
                 </div>
               </div>
             </SectionCard>
 
-            <SectionCard title="Two Types of Markets" icon={TrendingUp}>
-              <div className="flex flex-col gap-4">
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="outline">Championship Pools</Badge>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Pre-built markets for F1 2026 Team and Driver Championships using <span className="font-semibold text-foreground">LMSR (Logarithmic Market Scoring Rule)</span> pricing. Prices automatically adjust based on demand across all 11 teams or 22 drivers. The winning outcome pays $1 per share at season end.
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    These are found on the home page and use automated market making for deep liquidity.
-                  </p>
+            <SectionCard title="How Markets Work" icon={TrendingUp}>
+              <div className="rounded-md border p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge variant="outline">Binary Prediction Markets</Badge>
                 </div>
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="outline">Prop Markets</Badge>
-                    <Badge variant="default" className="text-xs">New</Badge>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    User-created binary prediction markets (Yes/No) on any topic. Community members stake on outcomes and submit ZK proofs to resolve. Winners split the total pot proportional to their stake.
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Navigate to <span className="font-semibold text-foreground">Prop Markets</span> in the header to browse or create one.
-                  </p>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  Every market on Prophecy is a binary prediction with two outcomes (e.g. Yes/No). Community members stake USDC on the outcome they believe in. When the event is decided, anyone can submit a zero-knowledge proof to resolve the market, and winners split the total pot proportional to their stake.
+                </p>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Navigate to <span className="font-semibold text-foreground">Prop Markets</span> in the header to browse or create one.
+                </p>
               </div>
             </SectionCard>
 
@@ -143,15 +128,15 @@ export default function Docs() {
                 <div className="flex items-start gap-4">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">2</span>
                   <div>
-                    <p className="font-semibold text-foreground">Connect Your Stellar Wallet (Optional)</p>
-                    <p className="text-sm text-muted-foreground">For real USDC transactions on testnet, connect a Stellar wallet (Freighter, xBull, Albedo, Lobstr, etc.) using the "Connect Wallet" button. This enables depositing and withdrawing USDC.</p>
+                    <p className="font-semibold text-foreground">Connect Your Stellar Wallet</p>
+                    <p className="text-sm text-muted-foreground">Connect a Stellar wallet (Freighter, xBull, Albedo, Lobstr, etc.) using the "Connect Wallet" button. A wallet is required to create markets. This also enables depositing and withdrawing USDC on testnet.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">3</span>
                   <div>
                     <p className="font-semibold text-foreground">Browse or Create Markets</p>
-                    <p className="text-sm text-muted-foreground">Explore F1 championship pools on the home page, or head to Prop Markets to browse community-created predictions or create your own.</p>
+                    <p className="text-sm text-muted-foreground">Head to Prop Markets to browse community-created predictions or create your own market on any topic.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -171,9 +156,13 @@ export default function Docs() {
               </div>
             </SectionCard>
 
-            <SectionCard title="Creating a Prop Market" icon={PlusCircle}>
-              <p className="text-muted-foreground">Anyone can create a prediction market. Here's how:</p>
+            <SectionCard title="Creating a Market" icon={PlusCircle}>
+              <p className="text-muted-foreground">Anyone with a connected wallet can create a prediction market. Here's how:</p>
               <ol className="mt-3 flex flex-col gap-3 text-sm text-muted-foreground">
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
+                  <span>Connect your Stellar wallet first</span>
+                </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
                   <span>Navigate to <span className="font-semibold text-foreground">Prop Markets</span> and click <span className="font-semibold text-foreground">Create Market</span></span>
@@ -188,7 +177,7 @@ export default function Docs() {
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
-                  <span>Choose a category (F1, Sports, Crypto, Politics, General)</span>
+                  <span>Choose a category (Sports, Crypto, Politics, General)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
@@ -241,10 +230,9 @@ export default function Docs() {
 
             <SectionCard title="Payouts & Economics" icon={DollarSign}>
               <div className="flex flex-col gap-3 text-sm text-muted-foreground">
-                <p><span className="font-semibold text-foreground">Championship Pools (LMSR):</span> Prices are set by the Logarithmic Market Scoring Rule. Each outcome's price = its probability of winning. The winning outcome pays $1 per share. All other outcomes pay $0.</p>
-                <p><span className="font-semibold text-foreground">Prop Markets (Binary):</span> All stakes go into a pot. When resolved, the total pot is distributed proportionally to winners based on their stake amount. If you staked $50 out of $200 total winning stakes, you receive 25% of the total pot.</p>
+                <p>All stakes go into a pot. When a market is resolved via ZK proof, the total pot is distributed proportionally to winners based on their stake amount. If you staked $50 out of $200 total winning stakes, you receive 25% of the total pot.</p>
                 <div className="rounded-md bg-muted/50 border p-4">
-                  <p className="font-semibold text-foreground text-sm mb-1">Example Prop Market Payout</p>
+                  <p className="font-semibold text-foreground text-sm mb-1">Example Payout</p>
                   <div className="font-mono text-xs space-y-1">
                     <p>Total Yes Stakes: $300</p>
                     <p>Total No Stakes: $200</p>
@@ -261,7 +249,7 @@ export default function Docs() {
 
             <SectionCard title="Stellar Wallet & USDC" icon={Wallet}>
               <p className="text-muted-foreground">
-                Prophecy runs on the Stellar testnet using USDC (a stablecoin pegged to $1 USD). You can trade with demo credits immediately, or connect a Stellar wallet for the full experience.
+                Prophecy runs on the Stellar testnet using USDC (a stablecoin pegged to $1 USD). A connected wallet is required to create markets. You can trade with demo credits, or deposit real testnet USDC.
               </p>
               <div className="mt-3 flex flex-col gap-2 text-sm text-muted-foreground">
                 <p><span className="font-semibold text-foreground">Supported Wallets:</span> Freighter, xBull, Albedo, Lobstr, Rabet, Hana, Klever</p>
@@ -307,12 +295,6 @@ export default function Docs() {
                   <Button data-testid="button-docs-go-to-markets">
                     <Zap className="mr-2 h-4 w-4" />
                     Browse Markets
-                  </Button>
-                </Link>
-                <Link href="/">
-                  <Button variant="outline" data-testid="button-docs-go-to-home">
-                    <TrendingUp className="mr-2 h-4 w-4" />
-                    F1 Championship
                   </Button>
                 </Link>
               </div>
