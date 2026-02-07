@@ -649,3 +649,129 @@ export const submitProofSchema = z.object({
 export type InsertZkProof = z.infer<typeof insertZkProofSchema>;
 export type ZkProof = typeof zkProofs.$inferSelect;
 export type SubmitProofRequest = z.infer<typeof submitProofSchema>;
+
+// =====================================================
+// Prop Markets (User-Created ZK Prediction Markets)
+// =====================================================
+
+// Prop Markets - User-created binary prediction markets
+export const propMarkets = pgTable("prop_markets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  creatorId: varchar("creator_id").notNull().references(() => users.id),
+  question: text("question").notNull(),
+  description: text("description"),
+  outcomeYesLabel: text("outcome_yes_label").notNull().default("Yes"),
+  outcomeNoLabel: text("outcome_no_label").notNull().default("No"),
+  category: text("category").notNull().default("general"),
+  stakeAmount: real("stake_amount").notNull().default(10),
+  totalYesStake: real("total_yes_stake").notNull().default(0),
+  totalNoStake: real("total_no_stake").notNull().default(0),
+  yesPositions: integer("yes_positions").notNull().default(0),
+  noPositions: integer("no_positions").notNull().default(0),
+  status: text("status").notNull().default("open"),
+  resolvedOutcome: text("resolved_outcome"),
+  gameHubSessionId: integer("game_hub_session_id"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const propMarketsRelations = relations(propMarkets, ({ one, many }) => ({
+  creator: one(users, { fields: [propMarkets.creatorId], references: [users.id] }),
+  positions: many(propPositions),
+  resolutions: many(propResolutions),
+}));
+
+// Prop Positions - User stakes on market outcomes
+export const propPositions = pgTable("prop_positions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => propMarkets.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  outcome: text("outcome").notNull(),
+  stakeAmount: real("stake_amount").notNull(),
+  payout: real("payout"),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const propPositionsRelations = relations(propPositions, ({ one }) => ({
+  market: one(propMarkets, { fields: [propPositions.marketId], references: [propMarkets.id] }),
+  user: one(users, { fields: [propPositions.userId], references: [users.id] }),
+}));
+
+// Prop Resolutions - ZK proof submissions for market resolution
+export const propResolutions = pgTable("prop_resolutions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => propMarkets.id),
+  submittedBy: varchar("submitted_by").notNull().references(() => users.id),
+  claimedOutcome: text("claimed_outcome").notNull(),
+  proofType: text("proof_type").notNull().default("noir"),
+  proofData: text("proof_data"),
+  verificationStatus: text("verification_status").notNull().default("pending"),
+  rejectionReason: text("rejection_reason"),
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const propResolutionsRelations = relations(propResolutions, ({ one }) => ({
+  market: one(propMarkets, { fields: [propResolutions.marketId], references: [propMarkets.id] }),
+  submitter: one(users, { fields: [propResolutions.submittedBy], references: [users.id] }),
+}));
+
+// Insert schemas for prop market tables
+export const insertPropMarketSchema = createInsertSchema(propMarkets).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export const insertPropPositionSchema = createInsertSchema(propPositions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPropResolutionSchema = createInsertSchema(propResolutions).omit({
+  id: true,
+  createdAt: true,
+  verifiedAt: true,
+});
+
+// Prop market creation request schema
+export const createPropMarketSchema = z.object({
+  creatorId: z.string(),
+  question: z.string().min(10).max(500),
+  description: z.string().max(2000).optional(),
+  outcomeYesLabel: z.string().min(1).max(100).default("Yes"),
+  outcomeNoLabel: z.string().min(1).max(100).default("No"),
+  category: z.enum(["f1", "sports", "crypto", "politics", "general"]).default("general"),
+  stakeAmount: z.number().positive().default(10),
+  expiresAt: z.string().optional(),
+});
+
+// Take position request schema
+export const takePropPositionSchema = z.object({
+  marketId: z.string(),
+  userId: z.string(),
+  outcome: z.enum(["yes", "no"]),
+  stakeAmount: z.number().positive(),
+});
+
+// Submit resolution proof schema
+export const submitPropResolutionSchema = z.object({
+  marketId: z.string(),
+  userId: z.string(),
+  claimedOutcome: z.enum(["yes", "no"]),
+  proofType: z.enum(["noir", "risc_zero"]).default("noir"),
+  proofData: z.string().optional(),
+});
+
+// Prop Market Types
+export type InsertPropMarket = z.infer<typeof insertPropMarketSchema>;
+export type PropMarket = typeof propMarkets.$inferSelect;
+export type InsertPropPosition = z.infer<typeof insertPropPositionSchema>;
+export type PropPosition = typeof propPositions.$inferSelect;
+export type InsertPropResolution = z.infer<typeof insertPropResolutionSchema>;
+export type PropResolution = typeof propResolutions.$inferSelect;
+export type CreatePropMarketRequest = z.infer<typeof createPropMarketSchema>;
+export type TakePropPositionRequest = z.infer<typeof takePropPositionSchema>;
+export type SubmitPropResolutionRequest = z.infer<typeof submitPropResolutionSchema>;

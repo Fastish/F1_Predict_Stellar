@@ -1,6 +1,7 @@
 import { 
   users, teams, drivers, holdings, transactions, deposits, priceHistory, seasons, payouts, markets, orderFills,
   championshipPools, championshipOutcomes, poolTrades, poolPositions, poolPayouts, zkProofs, poolPriceHistory,
+  propMarkets, propPositions, propResolutions,
   type User, type InsertUser, 
   type Team, type InsertTeam,
   type Driver, type InsertDriver,
@@ -18,6 +19,9 @@ import {
   type PoolPayout, type InsertPoolPayout,
   type ZkProof, type InsertZkProof,
   type PoolPriceHistory, type InsertPoolPriceHistory,
+  type PropMarket, type InsertPropMarket,
+  type PropPosition, type InsertPropPosition,
+  type PropResolution, type InsertPropResolution,
   type BuySharesRequest,
   type SellSharesRequest
 } from "@shared/schema";
@@ -147,6 +151,23 @@ export interface IStorage {
   recordPoolPrices(poolId: string): Promise<void>;
   getPoolPriceHistory(poolId: string, limit?: number): Promise<PoolPriceHistory[]>;
   getPricesFromTimeAgo(poolId: string, hoursAgo: number): Promise<Map<string, number>>;
+  
+  // Prop Markets
+  createPropMarket(market: InsertPropMarket): Promise<PropMarket>;
+  getPropMarkets(status?: string, category?: string): Promise<PropMarket[]>;
+  getPropMarket(id: string): Promise<PropMarket | undefined>;
+  updatePropMarket(id: string, updates: Partial<PropMarket>): Promise<PropMarket | undefined>;
+  
+  // Prop Positions
+  createPropPosition(position: InsertPropPosition): Promise<PropPosition>;
+  getPropPositionsByMarket(marketId: string): Promise<PropPosition[]>;
+  getPropPositionsByUser(userId: string): Promise<PropPosition[]>;
+  updatePropPosition(id: string, updates: Partial<PropPosition>): Promise<PropPosition | undefined>;
+  
+  // Prop Resolutions
+  createPropResolution(resolution: InsertPropResolution): Promise<PropResolution>;
+  getPropResolutionsByMarket(marketId: string): Promise<PropResolution[]>;
+  updatePropResolutionStatus(id: string, status: string, rejectionReason?: string): Promise<PropResolution | undefined>;
 }
 
 // Initial F1 2026 teams data - all teams start at equal $0.10 price
@@ -1140,6 +1161,70 @@ export class DatabaseStorage implements IStorage {
     }
     
     return priceMap;
+  }
+
+  // Prop Markets
+  async createPropMarket(market: InsertPropMarket): Promise<PropMarket> {
+    const [newMarket] = await db.insert(propMarkets).values(market).returning();
+    return newMarket;
+  }
+
+  async getPropMarkets(status?: string, category?: string): Promise<PropMarket[]> {
+    let query = db.select().from(propMarkets).orderBy(desc(propMarkets.createdAt));
+    const conditions = [];
+    if (status) conditions.push(eq(propMarkets.status, status));
+    if (category) conditions.push(eq(propMarkets.category, category));
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    return await query;
+  }
+
+  async getPropMarket(id: string): Promise<PropMarket | undefined> {
+    const [market] = await db.select().from(propMarkets).where(eq(propMarkets.id, id));
+    return market || undefined;
+  }
+
+  async updatePropMarket(id: string, updates: Partial<PropMarket>): Promise<PropMarket | undefined> {
+    const [market] = await db.update(propMarkets).set(updates).where(eq(propMarkets.id, id)).returning();
+    return market || undefined;
+  }
+
+  // Prop Positions
+  async createPropPosition(position: InsertPropPosition): Promise<PropPosition> {
+    const [newPosition] = await db.insert(propPositions).values(position).returning();
+    return newPosition;
+  }
+
+  async getPropPositionsByMarket(marketId: string): Promise<PropPosition[]> {
+    return await db.select().from(propPositions).where(eq(propPositions.marketId, marketId)).orderBy(desc(propPositions.createdAt));
+  }
+
+  async getPropPositionsByUser(userId: string): Promise<PropPosition[]> {
+    return await db.select().from(propPositions).where(eq(propPositions.userId, userId)).orderBy(desc(propPositions.createdAt));
+  }
+
+  async updatePropPosition(id: string, updates: Partial<PropPosition>): Promise<PropPosition | undefined> {
+    const [position] = await db.update(propPositions).set(updates).where(eq(propPositions.id, id)).returning();
+    return position || undefined;
+  }
+
+  // Prop Resolutions
+  async createPropResolution(resolution: InsertPropResolution): Promise<PropResolution> {
+    const [newResolution] = await db.insert(propResolutions).values(resolution).returning();
+    return newResolution;
+  }
+
+  async getPropResolutionsByMarket(marketId: string): Promise<PropResolution[]> {
+    return await db.select().from(propResolutions).where(eq(propResolutions.marketId, marketId)).orderBy(desc(propResolutions.createdAt));
+  }
+
+  async updatePropResolutionStatus(id: string, status: string, rejectionReason?: string): Promise<PropResolution | undefined> {
+    const updates: Partial<PropResolution> = { verificationStatus: status };
+    if (rejectionReason) updates.rejectionReason = rejectionReason;
+    if (status === "verified") updates.verifiedAt = new Date();
+    const [resolution] = await db.update(propResolutions).set(updates).where(eq(propResolutions.id, id)).returning();
+    return resolution || undefined;
   }
 }
 

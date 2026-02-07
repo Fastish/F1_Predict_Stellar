@@ -24,6 +24,7 @@ import { marketMaker } from "./marketMaker";
 import { randomBytes } from "crypto";
 import { registerPoolRoutes } from "./pool-routes";
 import { registerProofRoutes } from "./proof-routes";
+import { registerPropRoutes } from "./prop-routes";
 
 // In-memory store for pending transaction expectations
 // Key: nonce, Value: { userId, walletAddress, collateralAmount, orderDetails, createdAt }
@@ -67,6 +68,9 @@ export async function registerRoutes(
   
   // Register TLSNotary proof routes (non-blocking)
   registerProofRoutes(app);
+
+  // Register prop market routes (non-blocking)
+  registerPropRoutes(app);
 
   // ============ Teams/Market Routes ============
   

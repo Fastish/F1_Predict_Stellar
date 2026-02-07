@@ -1,4 +1,4 @@
-import { Wallet, TrendingUp, Menu, Plus, Loader2, Briefcase } from "lucide-react";
+import { Wallet, TrendingUp, Menu, Plus, Loader2, Briefcase, Zap } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +53,16 @@ export function Header() {
                 Positions
               </Button>
             </Link>
+            <Link href="/props">
+              <Button
+                variant={location === "/props" || location.startsWith("/props/") ? "secondary" : "ghost"}
+                size="sm"
+                data-testid="button-nav-props"
+              >
+                <Zap className="mr-1 h-4 w-4" />
+                Prop Markets
+              </Button>
+            </Link>
           </nav>
         </div>
 
@@ -104,6 +114,17 @@ export function Header() {
                   >
                     <Briefcase className="mr-2 h-4 w-4" />
                     Positions
+                  </Button>
+                </Link>
+                <Link href="/props">
+                  <Button
+                    variant={location === "/props" || location.startsWith("/props/") ? "secondary" : "ghost"}
+                    className="justify-start w-full"
+                    onClick={() => setMobileMenuOpen(false)}
+                    data-testid="button-mobile-nav-props"
+                  >
+                    <Zap className="mr-2 h-4 w-4" />
+                    Prop Markets
                   </Button>
                 </Link>
               </nav>

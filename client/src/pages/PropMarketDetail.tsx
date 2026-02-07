@@ -1,0 +1,646 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRoute, Link } from "wouter";
+import { Header } from "@/components/Header";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useWallet } from "@/context/WalletContext";
+import {
+  ArrowLeft,
+  DollarSign,
+  Users,
+  Shield,
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  Loader2,
+  Zap,
+  FileCheck,
+} from "lucide-react";
+
+interface PropPosition {
+  id: string;
+  marketId: string;
+  userId: string;
+  outcome: string;
+  stakeAmount: number;
+  payout: number | null;
+  status: string;
+  createdAt: string;
+  username: string;
+}
+
+interface PropResolution {
+  id: string;
+  marketId: string;
+  submittedBy: string;
+  claimedOutcome: string;
+  proofType: string;
+  proofData: string | null;
+  verificationStatus: string;
+  rejectionReason: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+  submitterName: string;
+}
+
+interface PropMarketDetail {
+  id: string;
+  creatorId: string;
+  question: string;
+  description: string | null;
+  outcomeYesLabel: string;
+  outcomeNoLabel: string;
+  category: string;
+  stakeAmount: number;
+  totalYesStake: number;
+  totalNoStake: number;
+  yesPositions: number;
+  noPositions: number;
+  status: string;
+  resolvedOutcome: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  creatorName: string;
+  positions: PropPosition[];
+  resolutions: PropResolution[];
+  yesOdds: number;
+  noOdds: number;
+}
+
+export default function PropMarketDetail() {
+  const [, params] = useRoute("/props/:id");
+  const marketId = params?.id || "";
+  const { toast } = useToast();
+  const { walletAddress } = useWallet();
+
+  const [betOpen, setBetOpen] = useState(false);
+  const [betOutcome, setBetOutcome] = useState<"yes" | "no">("yes");
+  const [betAmount, setBetAmount] = useState("10");
+  const [isBetting, setIsBetting] = useState(false);
+
+  const [resolveOpen, setResolveOpen] = useState(false);
+  const [resolveOutcome, setResolveOutcome] = useState<"yes" | "no">("yes");
+  const [proofType, setProofType] = useState("noir");
+  const [proofData, setProofData] = useState("");
+  const [isResolving, setIsResolving] = useState(false);
+
+  const { data: user } = useQuery<{ id: string; username: string; balance: number }>({
+    queryKey: ["/api/user/guest"],
+  });
+
+  const { data: market, isLoading } = useQuery<PropMarketDetail>({
+    queryKey: ["/api/props", marketId],
+    enabled: !!marketId,
+    refetchInterval: 5000,
+  });
+
+  const handleBet = async () => {
+    if (!user?.id || !market) return;
+    const amount = parseFloat(betAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({ title: "Error", description: "Enter a valid amount", variant: "destructive" });
+      return;
+    }
+
+    setIsBetting(true);
+    try {
+      await apiRequest("POST", `/api/props/${marketId}/position`, {
+        marketId,
+        userId: user.id,
+        outcome: betOutcome,
+        stakeAmount: amount,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/guest"] });
+      toast({ title: "Position Taken", description: `You bet $${amount} on "${betOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}"` });
+      setBetOpen(false);
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to place bet", variant: "destructive" });
+    } finally {
+      setIsBetting(false);
+    }
+  };
+
+  const handleResolve = async () => {
+    if (!user?.id || !market) return;
+
+    setIsResolving(true);
+    try {
+      await apiRequest("POST", `/api/props/${marketId}/resolve`, {
+        marketId,
+        userId: user.id,
+        claimedOutcome: resolveOutcome,
+        proofType,
+        proofData: proofData || undefined,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
+      toast({ title: "Resolution Submitted", description: proofData ? "Proof verified and payouts distributed." : "Resolution submitted for review." });
+      setResolveOpen(false);
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to submit resolution", variant: "destructive" });
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="mx-auto max-w-4xl px-4 py-8">
+          <Skeleton className="h-8 w-48 mb-4" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!market) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="mx-auto max-w-4xl px-4 py-8">
+          <Card>
+            <CardContent className="flex flex-col items-center py-12">
+              <AlertCircle className="h-12 w-12 text-muted-foreground/50 mb-4" />
+              <p className="text-muted-foreground">Market not found.</p>
+              <Link href="/props">
+                <Button variant="outline" className="mt-4">
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Back to Markets
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const totalStake = market.totalYesStake + market.totalNoStake;
+  const yesPercent = Math.round(market.yesOdds * 100);
+  const noPercent = Math.round(market.noOdds * 100);
+  const isOpen = market.status === "open";
+  const isResolved = market.status === "resolved";
+
+  const userPositions = market.positions.filter((p) => p.userId === user?.id);
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+
+      <div className="mx-auto max-w-4xl px-4 py-8">
+        <Link href="/props">
+          <Button variant="ghost" size="sm" className="mb-4" data-testid="button-back-to-props">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Markets
+          </Button>
+        </Link>
+
+        <div className="flex flex-col gap-6">
+          {/* Market Header */}
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant="outline">{market.category.toUpperCase()}</Badge>
+                  <Badge variant={isOpen ? "default" : isResolved ? "secondary" : "outline"}>
+                    {market.status.toUpperCase()}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5" />
+                  Created {new Date(market.createdAt).toLocaleDateString()}
+                  <span className="mx-1">by</span>
+                  <span className="font-medium">{market.creatorName}</span>
+                </div>
+              </div>
+
+              <h1 className="text-2xl font-bold mb-2" data-testid="text-market-question">
+                {market.question}
+              </h1>
+              {market.description && (
+                <p className="text-muted-foreground mb-4">{market.description}</p>
+              )}
+
+              {isResolved && market.resolvedOutcome && (
+                <div className="flex items-center gap-3 rounded-md bg-blue-500/10 border border-blue-500/20 px-4 py-3 mb-4">
+                  <Shield className="h-5 w-5 text-blue-500" />
+                  <div>
+                    <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+                      Market Resolved via ZK Proof
+                    </p>
+                    <p className="text-sm text-blue-600/80 dark:text-blue-400/80">
+                      Winner: {market.resolvedOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Odds Display */}
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <Card className="border-green-500/30">
+                  <CardContent className="p-4 text-center">
+                    <TrendingUp className="h-5 w-5 text-green-500 mx-auto mb-1" />
+                    <p className="text-sm font-medium text-green-600 dark:text-green-400">{market.outcomeYesLabel}</p>
+                    <p className="text-3xl font-bold tabular-nums text-green-600 dark:text-green-400">{yesPercent}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">${market.totalYesStake.toFixed(2)} staked</p>
+                    <p className="text-xs text-muted-foreground">{market.yesPositions} positions</p>
+                    {isOpen && (
+                      <Button
+                        size="sm"
+                        className="mt-3 w-full bg-green-600 hover:bg-green-700 text-white"
+                        onClick={() => { setBetOutcome("yes"); setBetOpen(true); }}
+                        data-testid="button-bet-yes"
+                      >
+                        <DollarSign className="mr-1 h-3.5 w-3.5" />
+                        Bet {market.outcomeYesLabel}
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-red-500/30">
+                  <CardContent className="p-4 text-center">
+                    <TrendingDown className="h-5 w-5 text-red-500 mx-auto mb-1" />
+                    <p className="text-sm font-medium text-red-600 dark:text-red-400">{market.outcomeNoLabel}</p>
+                    <p className="text-3xl font-bold tabular-nums text-red-600 dark:text-red-400">{noPercent}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">${market.totalNoStake.toFixed(2)} staked</p>
+                    <p className="text-xs text-muted-foreground">{market.noPositions} positions</p>
+                    {isOpen && (
+                      <Button
+                        size="sm"
+                        className="mt-3 w-full bg-red-600 hover:bg-red-700 text-white"
+                        onClick={() => { setBetOutcome("no"); setBetOpen(true); }}
+                        data-testid="button-bet-no"
+                      >
+                        <DollarSign className="mr-1 h-3.5 w-3.5" />
+                        Bet {market.outcomeNoLabel}
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Stats Row */}
+              <div className="flex items-center justify-between gap-4 flex-wrap rounded-md bg-muted/50 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <DollarSign className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Total Pot: <span className="tabular-nums">${totalStake.toFixed(2)}</span></span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">{market.positions.length} positions</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">{market.resolutions.length} proof submissions</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Your Positions */}
+          {userPositions.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Your Positions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-2">
+                  {userPositions.map((pos) => (
+                    <div key={pos.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
+                      <div className="flex items-center gap-2">
+                        {pos.outcome === "yes" ? (
+                          <TrendingUp className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <TrendingDown className="h-4 w-4 text-red-500" />
+                        )}
+                        <span className="text-sm font-medium">
+                          {pos.outcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm tabular-nums">${pos.stakeAmount.toFixed(2)}</span>
+                        {pos.status === "won" && pos.payout && (
+                          <Badge variant="default" className="bg-green-600">Won ${pos.payout.toFixed(2)}</Badge>
+                        )}
+                        {pos.status === "lost" && (
+                          <Badge variant="secondary">Lost</Badge>
+                        )}
+                        {pos.status === "active" && (
+                          <Badge variant="outline">Active</Badge>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Resolution Section */}
+          {isOpen && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Zap className="h-5 w-5 text-primary" />
+                  Request Resolution with ZK Proof
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Anyone can submit a zero-knowledge proof to resolve this market. The proof verifies the outcome is correct without trusting any single party.
+                </p>
+                <Button onClick={() => setResolveOpen(true)} data-testid="button-submit-proof">
+                  <FileCheck className="mr-2 h-4 w-4" />
+                  Submit Resolution Proof
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Activity Tabs */}
+          <Tabs defaultValue="positions" className="w-full">
+            <TabsList>
+              <TabsTrigger value="positions" className="gap-2">
+                <Users className="h-4 w-4" />
+                Positions ({market.positions.length})
+              </TabsTrigger>
+              <TabsTrigger value="proofs" className="gap-2">
+                <Shield className="h-4 w-4" />
+                Proof Submissions ({market.resolutions.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="positions">
+              {market.positions.length === 0 ? (
+                <Card>
+                  <CardContent className="py-8 text-center text-muted-foreground">
+                    No positions taken yet. Be the first to bet.
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="divide-y">
+                      {market.positions.map((pos) => (
+                        <div key={pos.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            {pos.outcome === "yes" ? (
+                              <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center">
+                                <TrendingUp className="h-4 w-4 text-green-500" />
+                              </div>
+                            ) : (
+                              <div className="h-8 w-8 rounded-full bg-red-500/10 flex items-center justify-center">
+                                <TrendingDown className="h-4 w-4 text-red-500" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-sm font-medium">{pos.username}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {pos.outcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-medium tabular-nums">${pos.stakeAmount.toFixed(2)}</p>
+                            <p className="text-xs text-muted-foreground">{new Date(pos.createdAt).toLocaleDateString()}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="proofs">
+              {market.resolutions.length === 0 ? (
+                <Card>
+                  <CardContent className="py-8 text-center text-muted-foreground">
+                    No resolution proofs submitted yet.
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="divide-y">
+                      {market.resolutions.map((res) => (
+                        <div key={res.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            {res.verificationStatus === "verified" ? (
+                              <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center">
+                                <CheckCircle className="h-4 w-4 text-green-500" />
+                              </div>
+                            ) : res.verificationStatus === "rejected" ? (
+                              <div className="h-8 w-8 rounded-full bg-red-500/10 flex items-center justify-center">
+                                <XCircle className="h-4 w-4 text-red-500" />
+                              </div>
+                            ) : (
+                              <div className="h-8 w-8 rounded-full bg-yellow-500/10 flex items-center justify-center">
+                                <AlertCircle className="h-4 w-4 text-yellow-500" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-sm font-medium">{res.submitterName}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Claims: {res.claimedOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel} via {res.proofType.toUpperCase()}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <Badge
+                              variant={res.verificationStatus === "verified" ? "default" : res.verificationStatus === "rejected" ? "destructive" : "outline"}
+                            >
+                              {res.verificationStatus}
+                            </Badge>
+                            <p className="text-xs text-muted-foreground mt-1">{new Date(res.createdAt).toLocaleDateString()}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+
+      {/* Bet Modal */}
+      <Dialog open={betOpen} onOpenChange={setBetOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Place Your Bet</DialogTitle>
+            <DialogDescription>
+              Betting on "{betOutcome === "yes" ? market?.outcomeYesLabel : market?.outcomeNoLabel}" for "{market?.question}"
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between rounded-md bg-muted p-3">
+              <span className="text-sm text-muted-foreground">Your Balance</span>
+              <span className="font-semibold tabular-nums">${user?.balance?.toFixed(2) || "0.00"}</span>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1 block">Stake Amount ($)</label>
+              <Input
+                type="number"
+                min={market?.stakeAmount || 1}
+                step="1"
+                value={betAmount}
+                onChange={(e) => setBetAmount(e.target.value)}
+                data-testid="input-bet-amount"
+              />
+              {market && (
+                <p className="text-xs text-muted-foreground mt-1">Minimum stake: ${market.stakeAmount.toFixed(2)}</p>
+              )}
+            </div>
+
+            {market && parseFloat(betAmount) > 0 && (
+              <div className="rounded-md bg-muted/50 p-3">
+                <div className="flex items-center justify-between text-sm mb-1">
+                  <span className="text-muted-foreground">Current Odds</span>
+                  <span className="font-medium tabular-nums">
+                    {betOutcome === "yes" ? yesPercent : noPercent}%
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Potential Payout</span>
+                  <span className="font-medium tabular-nums text-green-600 dark:text-green-400">
+                    ${((totalStake + parseFloat(betAmount)) * (parseFloat(betAmount) / ((betOutcome === "yes" ? market.totalYesStake : market.totalNoStake) + parseFloat(betAmount)))).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBetOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleBet}
+              disabled={isBetting || !betAmount || parseFloat(betAmount) <= 0}
+              data-testid="button-confirm-bet"
+            >
+              {isBetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DollarSign className="mr-2 h-4 w-4" />}
+              {isBetting ? "Placing..." : "Place Bet"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Resolution Modal */}
+      <Dialog open={resolveOpen} onOpenChange={setResolveOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-primary" />
+              Submit Resolution Proof
+            </DialogTitle>
+            <DialogDescription>
+              Submit a ZK proof to resolve this market. The proof is verified on-chain via the Stellar Game Hub contract.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-4">
+            <div>
+              <label className="text-sm font-medium mb-1 block">Claimed Outcome</label>
+              <Select value={resolveOutcome} onValueChange={(v) => setResolveOutcome(v as "yes" | "no")}>
+                <SelectTrigger data-testid="select-resolve-outcome">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">{market?.outcomeYesLabel || "Yes"}</SelectItem>
+                  <SelectItem value="no">{market?.outcomeNoLabel || "No"}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1 block">Proof System</label>
+              <Select value={proofType} onValueChange={setProofType}>
+                <SelectTrigger data-testid="select-proof-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="noir">Noir (UltraHonk)</SelectItem>
+                  <SelectItem value="risc_zero">RISC Zero</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1 block">Proof Data (hex or base64)</label>
+              <Textarea
+                placeholder="Paste your ZK proof output here..."
+                value={proofData}
+                onChange={(e) => setProofData(e.target.value)}
+                className="font-mono text-xs resize-none"
+                data-testid="input-proof-data"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Generate a proof using Noir or RISC Zero, then paste the serialized proof here.
+              </p>
+            </div>
+
+            <div className="rounded-md bg-muted/50 border p-3">
+              <p className="text-xs text-muted-foreground">
+                For the hackathon demo, submitting any non-empty proof data will auto-verify and distribute payouts. In production, the proof would be verified against the Soroban verifier contract on Stellar.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResolveOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleResolve}
+              disabled={isResolving}
+              data-testid="button-confirm-resolve"
+            >
+              {isResolving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shield className="mr-2 h-4 w-4" />}
+              {isResolving ? "Verifying..." : "Submit Proof"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <footer className="border-t py-8">
+        <div className="mx-auto max-w-7xl px-4 text-center text-sm text-muted-foreground">
+          <p>F1 Predict - ZK Prediction Markets on Stellar</p>
+          <p className="mt-1">Powered by zero-knowledge proofs for trustless market resolution.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
