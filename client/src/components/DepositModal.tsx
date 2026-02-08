@@ -28,8 +28,8 @@ interface USDCBalanceResponse {
 }
 
 export function DepositModal({ open, onOpenChange }: DepositModalProps) {
-  const { userId, resetUser } = useMarket();
-  const { walletAddress, isFreighterInstalled, isConnecting, connectWallet, disconnectWallet } = useWallet();
+  const { userId } = useMarket();
+  const { walletAddress, isConnecting, connectWallet, disconnectWallet } = useWallet();
   const { toast } = useToast();
   
   const { data: depositInfo } = useQuery<DepositInfo>({
@@ -52,64 +52,18 @@ export function DepositModal({ open, onOpenChange }: DepositModalProps) {
 
   const handleConnect = async () => {
     const success = await connectWallet();
-    if (success) {
-      // Link wallet to user on the backend
-      if (userId) {
-        try {
-          const { StellarWalletsKit } = await import("@creit-tech/stellar-wallets-kit");
-          const { address } = await StellarWalletsKit.getAddress();
-          if (address) {
-            const res = await fetch(`/api/users/${userId}/link-wallet`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ walletAddress: address }),
-            });
-            if (!res.ok) {
-              const error = await res.json();
-              // Handle stale user ID - reset user and close modal
-              if (res.status === 404 && error.error === "User not found") {
-                resetUser();
-                onOpenChange(false);
-                toast({
-                  title: "Session Reset",
-                  description: "Your session was reset. Please try connecting again.",
-                });
-                return;
-              }
-              toast({
-                title: "Wallet Link Failed",
-                description: error.error || "Failed to verify wallet. Please try again.",
-                variant: "destructive",
-              });
-              return;
-            }
-            toast({
-              title: "Wallet Connected",
-              description: "Your wallet has been verified and linked.",
-            });
-          }
-        } catch (e) {
-          console.error("Failed to link wallet:", e);
-          toast({
-            title: "Wallet Link Error",
-            description: "Failed to verify wallet connection. Please try again.",
-            variant: "destructive",
-          });
-          return;
-        }
-      } else {
-        toast({
-          title: "Wallet Connected",
-          description: "Your wallet has been connected.",
-        });
-      }
-    } else {
+    if (!success) {
       toast({
         title: "Connection Failed",
         description: "No compatible Stellar wallet found. Please install Freighter, xBull, or another supported wallet.",
         variant: "destructive",
       });
+      return;
     }
+    toast({
+      title: "Wallet Connected",
+      description: "Your Stellar wallet has been connected.",
+    });
   };
 
   const copyToClipboard = (text: string, label: string) => {
@@ -126,10 +80,12 @@ export function DepositModal({ open, onOpenChange }: DepositModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Wallet className="h-5 w-5" />
-            Add Funds
+            {walletAddress ? "Add Funds" : "Connect Wallet"}
           </DialogTitle>
           <DialogDescription>
-            Deposit USDC via Stellar network to fund your trading account.
+            {walletAddress
+              ? "Deposit USDC via Stellar network to fund your trading account."
+              : "Connect a Stellar wallet to start trading."}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,31 +135,7 @@ export function DepositModal({ open, onOpenChange }: DepositModalProps) {
               </div>
             )}
 
-            {isFreighterInstalled === false && (
-              <div className="mb-4 p-3 rounded-md bg-background border">
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-                  <div className="text-sm">
-                    <p className="font-medium">No Stellar Wallet Detected</p>
-                    <p className="text-muted-foreground mt-1">
-                      Install a Stellar wallet extension like Freighter, xBull, or Lobstr to connect.
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-2"
-                      onClick={() => window.open("https://freighter.app", "_blank")}
-                      data-testid="button-install-freighter"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5 mr-2" />
-                      Get Freighter
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {isFreighterInstalled && !walletAddress && (
+            {!walletAddress && (
               <div className="mb-4">
                 <Button
                   onClick={handleConnect}

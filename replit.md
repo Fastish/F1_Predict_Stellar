@@ -65,16 +65,19 @@ Preferred communication style: Simple, everyday language.
 
 ### Stellar/USDC Integration
 - @stellar/stellar-sdk for Stellar network operations
-- @creit-tech/stellar-wallets-kit for multi-wallet support (Freighter, xBull, Albedo, Lobstr, Rabet, Hana, Klever)
+- @creit-tech/stellar-wallets-kit (v2 beta from JSR) for multi-wallet support
 - STELLAR_SECRET_KEY environment variable for testnet master wallet
 - Demo credits with $5000 lifetime limit per user for testing
 
-### Wallet Integration (Stellar Wallet Kit)
-The app uses Stellar Wallet Kit for multi-wallet support:
-- **WalletContext**: Manages wallet state, connection, disconnection, and transaction signing
-- **Supported Wallets**: xBull, Albedo, Freighter, Rabet, Lobstr, Hana, Klever
+### Wallet Integration (Stellar Wallet Kit v2)
+The app uses Stellar Wallet Kit v2 (static API pattern) for multi-wallet support:
+- **WalletContext**: Manages wallet state via Kit's `authModal()` - no custom wallet selection modal
+- **Supported Wallets**: Freighter (with patched isAvailable), xBull, Albedo, Lobstr, Rabet, Hana, Klever, WalletConnect
+- **Freighter Fix**: PatchedFreighterModule extends FreighterModule to also detect via `window.freighterApi` / `window.stellar.isFreighter` since Kit's `isConnected()` check returns false for unconnected extensions
+- **WalletConnect**: Included with a public WalletConnect Cloud project ID for testnet
+- **Connect Flow**: Header "Connect Wallet" button opens Kit's built-in authModal directly (no intermediary dialog); "Add Funds" button opens DepositModal only when already connected
 - **Wallet Required**: Creating markets requires a connected wallet
-- **State Persistence**: Wallet address saved to localStorage, restored on page load
+- **State Persistence**: Wallet address saved to localStorage, Kit events update state automatically
 
 ### Development Tools
 - Replit-specific plugins: vite-plugin-runtime-error-modal, vite-plugin-cartographer, vite-plugin-dev-banner

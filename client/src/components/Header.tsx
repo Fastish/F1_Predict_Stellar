@@ -1,4 +1,4 @@
-import { Wallet, TrendingUp, Menu, Plus, Loader2, Briefcase, Zap, BookOpen } from "lucide-react";
+import { Wallet, TrendingUp, Menu, Plus, Loader2, Briefcase, Zap, BookOpen, LogOut } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { useWallet } from "@/context/WalletContext";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import {
   Sheet,
   SheetContent,
@@ -20,9 +21,10 @@ interface USDCBalanceResponse {
 }
 
 export function Header() {
-  const { walletAddress } = useWallet();
+  const { walletAddress, isConnecting, connectWallet, disconnectWallet } = useWallet();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
+  const { toast } = useToast();
 
   const { data: usdcBalance, isLoading: isLoadingBalance } = useQuery<USDCBalanceResponse>({
     queryKey: ["/api/stellar/balance", walletAddress],
@@ -30,6 +32,28 @@ export function Header() {
   });
 
   const [location] = useLocation();
+
+  const handleConnectClick = async () => {
+    if (walletAddress) {
+      setDepositOpen(true);
+      return;
+    }
+    const success = await connectWallet();
+    if (success) {
+      toast({
+        title: "Wallet Connected",
+        description: "Your Stellar wallet has been connected successfully.",
+      });
+    }
+  };
+
+  const handleDisconnect = () => {
+    disconnectWallet();
+    toast({
+      title: "Wallet Disconnected",
+      description: "Your Stellar wallet has been disconnected.",
+    });
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -78,28 +102,46 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           {walletAddress && (
-            <Badge variant="outline" className="gap-1 px-3 py-1.5">
-              {isLoadingBalance ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <>
-                  <Wallet className="h-3.5 w-3.5" />
-                  <span className="text-xs text-muted-foreground">USDC:</span>
-                  <span className="font-semibold tabular-nums" data-testid="text-usdc-balance">
-                    ${parseFloat(usdcBalance?.balance || "0").toFixed(2)}
-                  </span>
-                </>
-              )}
-            </Badge>
+            <>
+              <Badge variant="outline" className="gap-1 px-3 py-1.5">
+                {isLoadingBalance ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <Wallet className="h-3.5 w-3.5" />
+                    <span className="text-xs text-muted-foreground">USDC:</span>
+                    <span className="font-semibold tabular-nums" data-testid="text-usdc-balance">
+                      ${parseFloat(usdcBalance?.balance || "0").toFixed(2)}
+                    </span>
+                  </>
+                )}
+              </Badge>
+
+              <Badge variant="secondary" className="font-mono text-xs gap-1">
+                {walletAddress.slice(0, 4)}...{walletAddress.slice(-4)}
+                <button
+                  onClick={handleDisconnect}
+                  className="ml-1 opacity-70 hover:opacity-100"
+                  data-testid="button-disconnect-wallet"
+                >
+                  <LogOut className="h-3 w-3" />
+                </button>
+              </Badge>
+            </>
           )}
           
           <Button 
             size="sm" 
             variant="outline"
-            onClick={() => setDepositOpen(true)}
-            data-testid="button-deposit"
+            onClick={handleConnectClick}
+            disabled={isConnecting}
+            data-testid="button-connect-wallet"
           >
-            <Plus className="h-4 w-4 mr-1" />
+            {isConnecting ? (
+              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+            ) : (
+              <Plus className="h-4 w-4 mr-1" />
+            )}
             {walletAddress ? "Add Funds" : "Connect Wallet"}
           </Button>
           

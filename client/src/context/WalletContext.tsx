@@ -2,33 +2,27 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef, ty
 
 interface WalletContextType {
   walletAddress: string | null;
-  isWalletAvailable: boolean | null;
-  isFreighterInstalled: boolean | null;
   isConnecting: boolean;
   isKitReady: boolean;
   connectWallet: () => Promise<boolean>;
   disconnectWallet: () => void;
   signTransaction: (xdr: string, opts?: { networkPassphrase?: string }) => Promise<{ signedTxXdr: string }>;
-  openWalletModal: () => void;
 }
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
-function detectFreighterExtension(): boolean {
-  return !!(
-    (window as any).freighterApi ||
-    ((window as any).stellar && (window as any).stellar.isFreighter)
-  );
-}
-
 async function connectFreighterDirect(): Promise<string | null> {
   try {
     const freighterApi = await import("@stellar/freighter-api");
-
     const connResult = await freighterApi.isConnected();
     const isInstalled = !connResult.error;
 
-    if (!isInstalled && !detectFreighterExtension()) {
+    const extensionDetected = !!(
+      (window as any).freighterApi ||
+      ((window as any).stellar && (window as any).stellar.isFreighter)
+    );
+
+    if (!isInstalled && !extensionDetected) {
       return null;
     }
 
@@ -51,17 +45,6 @@ async function connectFreighterDirect(): Promise<string | null> {
   }
 }
 
-async function signWithFreighter(xdr: string, opts?: { networkPassphrase?: string }): Promise<{ signedTxXdr: string }> {
-  const freighterApi = await import("@stellar/freighter-api");
-  const result = await freighterApi.signTransaction(xdr, {
-    networkPassphrase: opts?.networkPassphrase,
-  });
-  if (result.error) {
-    throw new Error(result.error);
-  }
-  return { signedTxXdr: result.signedTxXdr };
-}
-
 let kitInstance: any = null;
 let kitInitialized = false;
 
@@ -69,10 +52,59 @@ async function initKit() {
   if (kitInitialized) return;
   try {
     const { StellarWalletsKit } = await import("@creit-tech/stellar-wallets-kit");
-    const { defaultModules } = await import("@creit-tech/stellar-wallets-kit/modules/utils");
+    const { FreighterModule: BuiltInFreighterModule } = await import("@creit-tech/stellar-wallets-kit/modules/freighter");
+    const { AlbedoModule } = await import("@creit-tech/stellar-wallets-kit/modules/albedo");
+    const { xBullModule } = await import("@creit-tech/stellar-wallets-kit/modules/xbull");
+    const { LobstrModule } = await import("@creit-tech/stellar-wallets-kit/modules/lobstr");
+    const { RabetModule } = await import("@creit-tech/stellar-wallets-kit/modules/rabet");
+    const { HanaModule } = await import("@creit-tech/stellar-wallets-kit/modules/hana");
+    const { KleverModule } = await import("@creit-tech/stellar-wallets-kit/modules/klever");
+
+    class PatchedFreighterModule extends BuiltInFreighterModule {
+      async isAvailable(): Promise<boolean> {
+        const parentResult = await super.isAvailable();
+        if (parentResult) return true;
+        return !!(
+          (window as any).freighterApi ||
+          ((window as any).stellar && (window as any).stellar.isFreighter)
+        );
+      }
+    }
+
+    const modules: any[] = [
+      new PatchedFreighterModule(),
+      new xBullModule(),
+      new AlbedoModule(),
+      new LobstrModule(),
+      new RabetModule(),
+      new HanaModule(),
+      new KleverModule(),
+    ];
+
+    try {
+      const { WalletConnectModule, WalletConnectTargetChain } = await import("@creit-tech/stellar-wallets-kit/modules/wallet-connect");
+      modules.push(
+        new WalletConnectModule({
+          projectId: "b90c8e1854dc09ab13bb939040c38dc0",
+          metadata: {
+            name: "Prophecy Markets",
+            description: "ZK Prediction Markets on Stellar",
+            url: window.location.origin,
+            icons: [],
+          },
+          allowedChains: [WalletConnectTargetChain.TESTNET],
+        })
+      );
+    } catch (e) {
+      console.warn("WalletConnect module failed to load:", e);
+    }
+
     StellarWalletsKit.init({
-      modules: defaultModules(),
+      modules,
       network: "TESTNET" as any,
+      authModal: {
+        showInstallLabel: true,
+      },
     });
     kitInstance = StellarWalletsKit;
     kitInitialized = true;
@@ -83,10 +115,8 @@ async function initKit() {
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
-  const [isWalletAvailable, setIsWalletAvailable] = useState<boolean | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isKitReady, setIsKitReady] = useState(false);
-  const [useDirectFreighter, setUseDirectFreighter] = useState(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -96,18 +126,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         setIsKitReady(true);
 
         if (kitInstance) {
-          const wallets = await kitInstance.refreshSupportedWallets();
-          const hasAvailable = wallets.some((w: any) => w.isAvailable);
-          setIsWalletAvailable(hasAvailable);
-
-          if (!hasAvailable) {
-            const freighterDetected = detectFreighterExtension();
-            if (freighterDetected) {
-              setIsWalletAvailable(true);
-              setUseDirectFreighter(true);
-            }
-          }
-
           const { KitEventType } = await import("@creit-tech/stellar-wallets-kit");
           unsubscribeRef.current = kitInstance.on(KitEventType.STATE_UPDATED, (event: any) => {
             if (event.payload.address) {
@@ -118,12 +136,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
               localStorage.removeItem("stellar_wallet_address");
             }
           });
-        } else {
-          const freighterDetected = detectFreighterExtension();
-          setIsWalletAvailable(freighterDetected);
-          if (freighterDetected) {
-            setUseDirectFreighter(true);
-          }
         }
 
         const savedAddress = localStorage.getItem("stellar_wallet_address");
@@ -132,7 +144,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         }
       } catch (e) {
         console.error("Wallet initialization error:", e);
-        setIsWalletAvailable(false);
         setIsKitReady(true);
       }
     };
@@ -149,8 +160,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const connectWallet = useCallback(async (): Promise<boolean> => {
     setIsConnecting(true);
     try {
-      if (useDirectFreighter || !kitInstance) {
-        const address = await connectFreighterDirect();
+      if (kitInstance) {
+        const { address } = await kitInstance.authModal();
         if (address) {
           setWalletAddress(address);
           localStorage.setItem("stellar_wallet_address", address);
@@ -159,38 +170,34 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         return false;
       }
 
-      const wallets = await kitInstance.refreshSupportedWallets();
-      const available = wallets.filter((w: any) => w.isAvailable);
-
-      if (available.length === 0) {
-        const address = await connectFreighterDirect();
-        if (address) {
-          setWalletAddress(address);
-          localStorage.setItem("stellar_wallet_address", address);
-          setUseDirectFreighter(true);
-          return true;
-        }
-        return false;
-      }
-
-      const { address } = await kitInstance.authModal();
+      const address = await connectFreighterDirect();
       if (address) {
         setWalletAddress(address);
         localStorage.setItem("stellar_wallet_address", address);
         return true;
       }
       return false;
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.code === -1 && e?.message?.includes("closed")) {
+        return false;
+      }
       console.error("Wallet connection error:", e);
+
+      try {
+        const address = await connectFreighterDirect();
+        if (address) {
+          setWalletAddress(address);
+          localStorage.setItem("stellar_wallet_address", address);
+          return true;
+        }
+      } catch (fallbackErr) {
+        console.error("Freighter fallback also failed:", fallbackErr);
+      }
       return false;
     } finally {
       setIsConnecting(false);
     }
-  }, [useDirectFreighter]);
-
-  const openWalletModal = useCallback(async () => {
-    await connectWallet();
-  }, [connectWallet]);
+  }, []);
 
   const disconnectWallet = useCallback(() => {
     if (kitInstance) {
@@ -201,28 +208,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signTransaction = useCallback(async (xdr: string, opts?: { networkPassphrase?: string }): Promise<{ signedTxXdr: string }> => {
-    if (useDirectFreighter || !kitInstance) {
-      return signWithFreighter(xdr, opts);
+    if (!kitInstance) {
+      throw new Error("Wallet Kit not initialized");
     }
     const result = await kitInstance.signTransaction(xdr, {
       networkPassphrase: opts?.networkPassphrase,
       address: walletAddress || undefined,
     });
     return { signedTxXdr: result.signedTxXdr };
-  }, [walletAddress, useDirectFreighter]);
+  }, [walletAddress]);
 
   return (
     <WalletContext.Provider
       value={{
         walletAddress,
-        isWalletAvailable,
-        isFreighterInstalled: isWalletAvailable,
         isConnecting,
         isKitReady,
         connectWallet,
         disconnectWallet,
         signTransaction,
-        openWalletModal,
       }}
     >
       {children}
