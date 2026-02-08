@@ -40,6 +40,7 @@ import {
   ArrowRight,
   Filter,
   AlertCircle,
+  FileCheck,
 } from "lucide-react";
 
 interface PropMarket {
@@ -179,6 +180,9 @@ export default function PropMarkets() {
   const [noLabel, setNoLabel] = useState("No");
   const [marketCategory, setMarketCategory] = useState("general");
   const [resolutionSource, setResolutionSource] = useState("");
+  const [resolutionSourceUrl, setResolutionSourceUrl] = useState("");
+  const [resolutionCriteriaYes, setResolutionCriteriaYes] = useState("");
+  const [resolutionCriteriaNo, setResolutionCriteriaNo] = useState("");
   const [stakeAmount, setStakeAmount] = useState("10");
   const [isCreating, setIsCreating] = useState(false);
 
@@ -210,6 +214,18 @@ export default function PropMarkets() {
       toast({ title: "Error", description: "Question must be at least 10 characters", variant: "destructive" });
       return;
     }
+    if (resolutionSource.length < 10) {
+      toast({ title: "Error", description: "Resolution source must be at least 10 characters", variant: "destructive" });
+      return;
+    }
+    if (resolutionCriteriaYes.length < 5) {
+      toast({ title: "Error", description: "Please define what counts as the YES outcome (at least 5 characters)", variant: "destructive" });
+      return;
+    }
+    if (resolutionCriteriaNo.length < 5) {
+      toast({ title: "Error", description: "Please define what counts as the NO outcome (at least 5 characters)", variant: "destructive" });
+      return;
+    }
 
     setIsCreating(true);
     try {
@@ -220,7 +236,10 @@ export default function PropMarkets() {
         outcomeYesLabel: yesLabel || "Yes",
         outcomeNoLabel: noLabel || "No",
         category: marketCategory,
-        resolutionSource: resolutionSource || undefined,
+        resolutionSource,
+        resolutionSourceUrl: resolutionSourceUrl || undefined,
+        resolutionCriteriaYes,
+        resolutionCriteriaNo,
         stakeAmount: parseFloat(stakeAmount) || 10,
       });
 
@@ -230,6 +249,9 @@ export default function PropMarkets() {
       setQuestion("");
       setDescription("");
       setResolutionSource("");
+      setResolutionSourceUrl("");
+      setResolutionCriteriaYes("");
+      setResolutionCriteriaNo("");
       setYesLabel("Yes");
       setNoLabel("No");
       setStakeAmount("10");
@@ -394,16 +416,57 @@ export default function PropMarkets() {
               />
             </div>
 
-            <div>
-              <label className="text-sm font-medium mb-1 block">Resolution Source (optional)</label>
-              <Textarea
-                placeholder="e.g. CoinGecko BTC/USD price at 11:59 PM UTC on March 31, 2026"
-                value={resolutionSource}
-                onChange={(e) => setResolutionSource(e.target.value)}
-                className="resize-none"
-                data-testid="input-resolution-source"
-              />
-              <p className="text-xs text-muted-foreground mt-1">Define where the truth comes from so ZK proofs can verify the outcome.</p>
+            <div className="rounded-md border border-primary/20 bg-primary/5 p-4 flex flex-col gap-3">
+              <div className="flex items-center gap-2 mb-1">
+                <FileCheck className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold">Resolution Source</span>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium mb-1 block">Data Source</label>
+                <Textarea
+                  placeholder="e.g. CoinGecko BTC/USD price at 11:59 PM UTC on March 31, 2026"
+                  value={resolutionSource}
+                  onChange={(e) => setResolutionSource(e.target.value)}
+                  className="resize-none"
+                  data-testid="input-resolution-source"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Describe the data source used to determine the outcome. Min 10 characters.</p>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium mb-1 block">Source URL (optional)</label>
+                <Input
+                  placeholder="https://www.coingecko.com/en/coins/bitcoin"
+                  value={resolutionSourceUrl}
+                  onChange={(e) => setResolutionSourceUrl(e.target.value)}
+                  data-testid="input-resolution-source-url"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Link to the exact data source. Resolvers must reference this same source.</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-sm font-medium mb-1 block">What counts as "{yesLabel || "Yes"}"?</label>
+                  <Textarea
+                    placeholder="e.g. BTC price is above $100,000"
+                    value={resolutionCriteriaYes}
+                    onChange={(e) => setResolutionCriteriaYes(e.target.value)}
+                    className="resize-none text-sm"
+                    data-testid="input-criteria-yes"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-1 block">What counts as "{noLabel || "No"}"?</label>
+                  <Textarea
+                    placeholder="e.g. BTC price is at or below $100,000"
+                    value={resolutionCriteriaNo}
+                    onChange={(e) => setResolutionCriteriaNo(e.target.value)}
+                    className="resize-none text-sm"
+                    data-testid="input-criteria-no"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -461,7 +524,7 @@ export default function PropMarkets() {
             <Button variant="outline" onClick={() => setCreateOpen(false)} data-testid="button-cancel-create">
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={isCreating || question.length < 10} data-testid="button-submit-market">
+            <Button onClick={handleCreate} disabled={isCreating || question.length < 10 || resolutionSource.length < 10 || resolutionCriteriaYes.length < 5 || resolutionCriteriaNo.length < 5} data-testid="button-submit-market">
               {isCreating ? "Creating..." : "Create Market"}
             </Button>
           </DialogFooter>

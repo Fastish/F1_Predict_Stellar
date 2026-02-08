@@ -79,6 +79,9 @@ interface PropMarketDetail {
   outcomeNoLabel: string;
   category: string;
   resolutionSource: string | null;
+  resolutionSourceUrl: string | null;
+  resolutionCriteriaYes: string | null;
+  resolutionCriteriaNo: string | null;
   stakeAmount: number;
   totalYesStake: number;
   totalNoStake: number;
@@ -111,6 +114,8 @@ export default function PropMarketDetail() {
   const [resolveOutcome, setResolveOutcome] = useState<"yes" | "no">("yes");
   const [proofType, setProofType] = useState("noir");
   const [proofData, setProofData] = useState("");
+  const [resolveSourceUrl, setResolveSourceUrl] = useState("");
+  const [sourceEvidence, setSourceEvidence] = useState("");
   const [isResolving, setIsResolving] = useState(false);
 
   const { userId } = useMarket();
@@ -164,6 +169,8 @@ export default function PropMarketDetail() {
         claimedOutcome: resolveOutcome,
         proofType,
         proofData: proofData || undefined,
+        sourceUrl: resolveSourceUrl || undefined,
+        sourceEvidence: sourceEvidence || undefined,
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
@@ -256,12 +263,39 @@ export default function PropMarketDetail() {
                 <p className="text-muted-foreground mb-2">{market.description}</p>
               )}
               {market.resolutionSource && (
-                <div className="flex items-start gap-2 rounded-md bg-primary/5 border border-primary/10 px-3 py-2 mb-4">
-                  <FileCheck className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Resolution Source</p>
-                    <p className="text-sm" data-testid="text-resolution-source">{market.resolutionSource}</p>
+                <div className="rounded-md bg-primary/5 border border-primary/10 p-4 mb-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <FileCheck className="h-4 w-4 text-primary shrink-0" />
+                    <span className="text-sm font-semibold">Resolution Source</span>
                   </div>
+                  <p className="text-sm mb-2" data-testid="text-resolution-source">{market.resolutionSource}</p>
+                  {market.resolutionSourceUrl && (
+                    <a
+                      href={market.resolutionSourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-primary underline break-all"
+                      data-testid="link-resolution-source-url"
+                    >
+                      {market.resolutionSourceUrl}
+                    </a>
+                  )}
+                  {(market.resolutionCriteriaYes || market.resolutionCriteriaNo) && (
+                    <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-primary/10">
+                      {market.resolutionCriteriaYes && (
+                        <div>
+                          <p className="text-xs font-medium text-green-600 dark:text-green-400 mb-1">{market.outcomeYesLabel} Criteria</p>
+                          <p className="text-xs text-muted-foreground" data-testid="text-criteria-yes">{market.resolutionCriteriaYes}</p>
+                        </div>
+                      )}
+                      {market.resolutionCriteriaNo && (
+                        <div>
+                          <p className="text-xs font-medium text-red-600 dark:text-red-400 mb-1">{market.outcomeNoLabel} Criteria</p>
+                          <p className="text-xs text-muted-foreground" data-testid="text-criteria-no">{market.resolutionCriteriaNo}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -582,11 +616,47 @@ export default function PropMarketDetail() {
               Submit Resolution Proof
             </DialogTitle>
             <DialogDescription>
-              Submit a ZK proof to resolve this market. The proof is verified on-chain via the Stellar Game Hub contract.
+              Submit a ZK proof to resolve this market. Your proof must reference the same data source defined when the market was created.
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
+            {market && market.resolutionSource && (
+              <div className="rounded-md bg-primary/5 border border-primary/10 p-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <FileCheck className="h-4 w-4 text-primary shrink-0" />
+                  <span className="text-xs font-semibold">Required Resolution Source</span>
+                </div>
+                <p className="text-sm mb-1" data-testid="text-resolve-source-info">{market.resolutionSource}</p>
+                {market.resolutionSourceUrl && (
+                  <a
+                    href={market.resolutionSourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary underline break-all"
+                  >
+                    {market.resolutionSourceUrl}
+                  </a>
+                )}
+                {(market.resolutionCriteriaYes || market.resolutionCriteriaNo) && (
+                  <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-primary/10">
+                    {market.resolutionCriteriaYes && (
+                      <div>
+                        <p className="text-xs font-medium text-green-600 dark:text-green-400">{market.outcomeYesLabel}</p>
+                        <p className="text-xs text-muted-foreground">{market.resolutionCriteriaYes}</p>
+                      </div>
+                    )}
+                    {market.resolutionCriteriaNo && (
+                      <div>
+                        <p className="text-xs font-medium text-red-600 dark:text-red-400">{market.outcomeNoLabel}</p>
+                        <p className="text-xs text-muted-foreground">{market.resolutionCriteriaNo}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="text-sm font-medium mb-1 block">Claimed Outcome</label>
               <Select value={resolveOutcome} onValueChange={(v) => setResolveOutcome(v as "yes" | "no")}>
@@ -598,6 +668,31 @@ export default function PropMarketDetail() {
                   <SelectItem value="no">{market?.outcomeNoLabel || "No"}</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {market?.resolutionSourceUrl && (
+              <div>
+                <label className="text-sm font-medium mb-1 block">Source URL (must match)</label>
+                <Input
+                  placeholder={market.resolutionSourceUrl}
+                  value={resolveSourceUrl}
+                  onChange={(e) => setResolveSourceUrl(e.target.value)}
+                  data-testid="input-resolve-source-url"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Enter the source URL used for your proof. Must match: {market.resolutionSourceUrl}</p>
+              </div>
+            )}
+
+            <div>
+              <label className="text-sm font-medium mb-1 block">Source Evidence</label>
+              <Textarea
+                placeholder="e.g. Screenshot or data snapshot from the source showing the outcome..."
+                value={sourceEvidence}
+                onChange={(e) => setSourceEvidence(e.target.value)}
+                className="resize-none text-sm"
+                data-testid="input-source-evidence"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Describe what you observed from the resolution source that proves the outcome.</p>
             </div>
 
             <div>

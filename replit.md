@@ -31,19 +31,26 @@ Preferred communication style: Simple, everyday language.
 
 ### Key Data Models
 - **Users**: Account with balance, optional walletAddress for Stellar wallet linking
-- **PropMarkets**: User-created binary prediction markets with ZK-verified resolution
+- **PropMarkets**: User-created binary prediction markets with ZK-verified resolution. Includes structured resolution source fields: resolutionSource (description), resolutionSourceUrl (link), resolutionCriteriaYes (what counts as Yes), resolutionCriteriaNo (what counts as No)
 - **PropPositions**: User stakes in prop markets (yes/no sides)
-- **PropResolutions**: ZK proof submissions for market resolution
+- **PropResolutions**: ZK proof submissions for market resolution. Includes sourceUrl and sourceEvidence fields for source matching validation
 - **PropPayouts**: Winner payouts after market resolution
+
+### Resolution Source Matching
+- Market creators must define a resolution source, outcome criteria for both Yes and No, and optionally a source URL when creating a market
+- When submitting a resolution proof, the resolver must reference the same source URL (if one was defined)
+- Backend validates source URL matching (normalized comparison) before accepting resolution proofs
+- Resolution criteria are displayed on market detail pages and in the resolution form so resolvers know exactly what to verify
 
 ### Application Flow
 1. Guest users are auto-created on first visit (stored in localStorage)
 2. Users browse prediction markets on the Prop Markets page
 3. Users connect a Stellar wallet to create markets (required)
-4. Users stake on market outcomes using demo credits
-5. Anyone can submit a ZK proof to resolve an open market
-6. Winners receive proportional payouts from the total pot
-7. Portfolio page tracks positions across all markets
+4. Users define resolution source, criteria, and optionally a source URL when creating markets
+5. Users stake on market outcomes using demo credits
+6. Anyone can submit a ZK proof to resolve an open market (must match resolution source)
+7. Winners receive proportional payouts from the total pot
+8. Portfolio page tracks positions across all markets
 
 ### Pages
 - `/` - Landing page with hero animation and how-it-works section

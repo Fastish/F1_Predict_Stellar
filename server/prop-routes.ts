@@ -82,7 +82,7 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.errors });
       }
 
-      const { creatorId, question, description, outcomeYesLabel, outcomeNoLabel, category, resolutionSource, stakeAmount, expiresAt } = parsed.data;
+      const { creatorId, question, description, outcomeYesLabel, outcomeNoLabel, category, resolutionSource, resolutionSourceUrl, resolutionCriteriaYes, resolutionCriteriaNo, stakeAmount, expiresAt } = parsed.data;
 
       const user = await storage.getUser(creatorId);
       if (!user) {
@@ -97,6 +97,9 @@ export function registerPropRoutes(app: Express): void {
         outcomeNoLabel,
         category,
         resolutionSource: resolutionSource || null,
+        resolutionSourceUrl: resolutionSourceUrl || null,
+        resolutionCriteriaYes: resolutionCriteriaYes || null,
+        resolutionCriteriaNo: resolutionCriteriaNo || null,
         stakeAmount,
         status: "open",
         totalYesStake: 0,
@@ -176,7 +179,7 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.errors });
       }
 
-      const { marketId, userId, claimedOutcome, proofType, proofData } = parsed.data;
+      const { marketId, userId, claimedOutcome, proofType, proofData, sourceUrl, sourceEvidence } = parsed.data;
 
       const market = await storage.getPropMarket(marketId);
       if (!market) {
@@ -186,12 +189,24 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "Market is already resolved" });
       }
 
+      if (market.resolutionSourceUrl && sourceUrl) {
+        const normalizeUrl = (url: string) => url.replace(/\/+$/, "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "");
+        if (normalizeUrl(sourceUrl) !== normalizeUrl(market.resolutionSourceUrl)) {
+          return res.status(400).json({
+            error: "Source URL does not match the market's defined resolution source",
+            expectedSource: market.resolutionSourceUrl,
+          });
+        }
+      }
+
       const resolution = await storage.createPropResolution({
         marketId,
         submittedBy: userId,
         claimedOutcome,
         proofType,
         proofData: proofData || null,
+        sourceUrl: sourceUrl || null,
+        sourceEvidence: sourceEvidence || null,
         verificationStatus: "pending",
         rejectionReason: null,
       });

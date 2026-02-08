@@ -664,6 +664,9 @@ export const propMarkets = pgTable("prop_markets", {
   outcomeNoLabel: text("outcome_no_label").notNull().default("No"),
   category: text("category").notNull().default("general"),
   resolutionSource: text("resolution_source"),
+  resolutionSourceUrl: text("resolution_source_url"),
+  resolutionCriteriaYes: text("resolution_criteria_yes"),
+  resolutionCriteriaNo: text("resolution_criteria_no"),
   stakeAmount: real("stake_amount").notNull().default(10),
   totalYesStake: real("total_yes_stake").notNull().default(0),
   totalNoStake: real("total_no_stake").notNull().default(0),
@@ -708,6 +711,8 @@ export const propResolutions = pgTable("prop_resolutions", {
   claimedOutcome: text("claimed_outcome").notNull(),
   proofType: text("proof_type").notNull().default("noir"),
   proofData: text("proof_data"),
+  sourceUrl: text("source_url"),
+  sourceEvidence: text("source_evidence"),
   verificationStatus: text("verification_status").notNull().default("pending"),
   rejectionReason: text("rejection_reason"),
   verifiedAt: timestamp("verified_at"),
@@ -745,7 +750,10 @@ export const createPropMarketSchema = z.object({
   outcomeYesLabel: z.string().min(1).max(100).default("Yes"),
   outcomeNoLabel: z.string().min(1).max(100).default("No"),
   category: z.enum(["sports", "crypto", "politics", "entertainment", "general"]).default("general"),
-  resolutionSource: z.string().min(10).max(500).optional(),
+  resolutionSource: z.string().min(10).max(500),
+  resolutionSourceUrl: z.string().max(1000).optional(),
+  resolutionCriteriaYes: z.string().min(5).max(500),
+  resolutionCriteriaNo: z.string().min(5).max(500),
   stakeAmount: z.number().positive().default(10),
   expiresAt: z.string().optional(),
 });
@@ -765,6 +773,8 @@ export const submitPropResolutionSchema = z.object({
   claimedOutcome: z.enum(["yes", "no"]),
   proofType: z.enum(["noir", "risc_zero"]).default("noir"),
   proofData: z.string().optional(),
+  sourceUrl: z.string().optional(),
+  sourceEvidence: z.string().optional(),
 });
 
 // Prop Market Types
