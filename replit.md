@@ -46,7 +46,7 @@ Preferred communication style: Simple, everyday language.
 1. Guest users are auto-created on first visit (stored in localStorage)
 2. Users browse prediction markets on the Prop Markets page
 3. Users connect a Stellar wallet to create markets (required)
-4. Users define resolution source, criteria, and optionally a source URL when creating markets
+4. Users navigate to /props/create to define markets with resolution source, criteria, timing (event-based or time-bound with minute-precision datetime), and optionally a source URL
 5. Users stake on market outcomes using demo credits
 6. Anyone can submit a ZK proof to resolve an open market (must match resolution source)
 7. Winners receive proportional payouts from the total pot
@@ -55,6 +55,7 @@ Preferred communication style: Simple, everyday language.
 ### Pages
 - `/` - Landing page with hero animation and how-it-works section
 - `/props` - Browse and create prediction markets
+- `/props/create` - Dedicated page for creating new prediction markets (requires wallet)
 - `/props/:id` - Individual market detail with staking and ZK resolution
 - `/positions` - User portfolio and position tracking
 - `/docs` - Platform documentation and guides
