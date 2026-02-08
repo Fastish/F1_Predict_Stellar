@@ -11,6 +11,7 @@ import Admin from "@/pages/Admin";
 import Positions from "@/pages/Positions";
 import PropMarkets from "@/pages/PropMarkets";
 import PropMarketDetail from "@/pages/PropMarketDetail";
+import CreatePropMarket from "@/pages/CreatePropMarket";
 import Docs from "@/pages/Docs";
 import NotFound from "@/pages/not-found";
 
@@ -20,6 +21,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/positions" component={Positions} />
       <Route path="/props" component={PropMarkets} />
+      <Route path="/props/create" component={CreatePropMarket} />
       <Route path="/props/:id" component={PropMarketDetail} />
       <Route path="/docs" component={Docs} />
       <Route path="/admin" component={Admin} />
