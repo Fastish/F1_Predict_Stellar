@@ -42,6 +42,7 @@ import {
   Loader2,
   Zap,
   FileCheck,
+  Wallet,
 } from "lucide-react";
 
 interface PropPosition {
@@ -99,11 +100,17 @@ interface PropMarketDetail {
   noOdds: number;
 }
 
+interface USDCBalanceResponse {
+  address: string;
+  balance: string;
+  asset: string;
+}
+
 export default function PropMarketDetail() {
   const [, params] = useRoute("/props/:id");
   const marketId = params?.id || "";
   const { toast } = useToast();
-  const { walletAddress } = useWallet();
+  const { walletAddress, signTransaction } = useWallet();
 
   const [betOpen, setBetOpen] = useState(false);
   const [betOutcome, setBetOutcome] = useState<"yes" | "no">("yes");
@@ -119,7 +126,7 @@ export default function PropMarketDetail() {
   const [isResolving, setIsResolving] = useState(false);
 
   const { userId } = useMarket();
-  const { data: user } = useQuery<{ id: string; username: string; balance: number }>({
+  const { data: user } = useQuery<{ id: string; username: string; balance: number; walletAddress: string | null }>({
     queryKey: ["/api/users", userId],
     enabled: !!userId,
   });
@@ -130,6 +137,13 @@ export default function PropMarketDetail() {
     refetchInterval: 5000,
   });
 
+  const { data: usdcBalance } = useQuery<USDCBalanceResponse>({
+    queryKey: ["/api/stellar/balance", walletAddress],
+    enabled: !!walletAddress,
+  });
+
+  const walletUsdcBalance = usdcBalance?.balance ? parseFloat(usdcBalance.balance) : 0;
+
   const handleBet = async () => {
     if (!user?.id || !market) return;
     const amount = parseFloat(betAmount);
@@ -138,21 +152,77 @@ export default function PropMarketDetail() {
       return;
     }
 
+    if (!walletAddress) {
+      toast({ title: "Wallet Required", description: "Please connect your Stellar wallet to place a bet.", variant: "destructive" });
+      return;
+    }
+
     setIsBetting(true);
     try {
-      await apiRequest("POST", `/api/props/${marketId}/position`, {
-        marketId,
-        userId: user.id,
-        outcome: betOutcome,
-        stakeAmount: amount,
+      const buildResponse = await fetch(`/api/props/${marketId}/build-transaction`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          outcome: betOutcome,
+          stakeAmount: amount,
+        }),
       });
+
+      const buildResult = await buildResponse.json();
+
+      if (!buildResponse.ok) {
+        throw new Error(buildResult.error || "Failed to build transaction");
+      }
+
+      toast({
+        title: "Sign Transaction",
+        description: `Please sign the transaction for $${buildResult.stakeAmount.toFixed(2)} USDC in your wallet`,
+      });
+
+      let signResult;
+      try {
+        signResult = await signTransaction(buildResult.xdr, {
+          networkPassphrase: buildResult.networkPassphrase,
+        });
+      } catch (signError: any) {
+        if (signError?.message?.includes("User declined") || signError?.message?.includes("cancelled") || signError?.message?.includes("closed")) {
+          throw new Error("Transaction was declined. Please try again and approve the transaction in your wallet.");
+        }
+        throw new Error(`Wallet signing error: ${signError?.message || "Unknown error"}`);
+      }
+
+      if (!signResult.signedTxXdr) {
+        throw new Error("Transaction signing was cancelled. Please try again.");
+      }
+
+      const submitResponse = await fetch("/api/props/submit-signed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          signedXdr: signResult.signedTxXdr,
+          nonce: buildResult.nonce,
+        }),
+      });
+
+      const submitResult = await submitResponse.json();
+
+      if (!submitResponse.ok) {
+        throw new Error(submitResult.error || "Failed to submit bet");
+      }
 
       queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
       queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
-      toast({ title: "Position Taken", description: `You bet $${amount} on "${betOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}"` });
+      queryClient.invalidateQueries({ queryKey: ["/api/stellar/balance", walletAddress] });
+      queryClient.invalidateQueries({ queryKey: ["/api/props/user", userId, "positions"] });
+
+      toast({
+        title: "Bet Placed Successfully",
+        description: `You bet $${amount} USDC on "${betOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}". Transaction confirmed on Stellar.`,
+      });
       setBetOpen(false);
     } catch (error: any) {
-      toast({ title: "Error", description: error.message || "Failed to place bet", variant: "destructive" });
+      toast({ title: "Bet Failed", description: error.message || "Failed to place bet", variant: "destructive" });
     } finally {
       setIsBetting(false);
     }
@@ -174,6 +244,7 @@ export default function PropMarketDetail() {
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stellar/balance", walletAddress] });
       toast({ title: "Resolution Submitted", description: proofData ? "Proof verified and payouts distributed." : "Resolution submitted for review." });
       setResolveOpen(false);
     } catch (error: any) {
@@ -224,6 +295,8 @@ export default function PropMarketDetail() {
   const isResolved = market.status === "resolved";
 
   const userPositions = market.positions.filter((p) => p.userId === user?.id);
+  const betAmountNum = parseFloat(betAmount) || 0;
+  const canAffordBet = betAmountNum > 0 && betAmountNum <= walletUsdcBalance;
 
   return (
     <div className="min-h-screen bg-background">
@@ -262,6 +335,14 @@ export default function PropMarketDetail() {
               {market.description && (
                 <p className="text-muted-foreground mb-2">{market.description}</p>
               )}
+
+              {market.expiresAt && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
+                  <Clock className="h-4 w-4" />
+                  <span>Expires: {new Date(market.expiresAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+                </div>
+              )}
+
               {market.resolutionSource && (
                 <div className="rounded-md bg-primary/5 border border-primary/10 p-4 mb-4">
                   <div className="flex items-center gap-2 mb-3">
@@ -555,13 +636,25 @@ export default function PropMarketDetail() {
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between rounded-md bg-muted p-3">
-              <span className="text-sm text-muted-foreground">Your Balance</span>
-              <span className="font-semibold tabular-nums">${user?.balance?.toFixed(2) || "0.00"}</span>
-            </div>
+            {!walletAddress && (
+              <div className="flex items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
+                <Wallet className="h-4 w-4 shrink-0" />
+                <span>Please connect your Stellar wallet to place a bet. USDC will be transferred from your wallet.</span>
+              </div>
+            )}
+
+            {walletAddress && (
+              <div className="flex items-center justify-between rounded-md bg-muted p-3">
+                <div className="flex items-center gap-2">
+                  <Wallet className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Wallet USDC Balance</span>
+                </div>
+                <span className="font-semibold tabular-nums" data-testid="text-bet-wallet-balance">${walletUsdcBalance.toFixed(2)}</span>
+              </div>
+            )}
 
             <div>
-              <label className="text-sm font-medium mb-1 block">Stake Amount ($)</label>
+              <label className="text-sm font-medium mb-1 block">Stake Amount (USDC)</label>
               <Input
                 type="number"
                 min={market?.stakeAmount || 1}
@@ -575,7 +668,14 @@ export default function PropMarketDetail() {
               )}
             </div>
 
-            {market && parseFloat(betAmount) > 0 && (
+            {!canAffordBet && walletAddress && betAmountNum > 0 && (
+              <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>Insufficient USDC balance. You need ${(betAmountNum - walletUsdcBalance).toFixed(2)} more.</span>
+              </div>
+            )}
+
+            {market && betAmountNum > 0 && (
               <div className="rounded-md bg-muted/50 p-3">
                 <div className="flex items-center justify-between text-sm mb-1">
                   <span className="text-muted-foreground">Current Odds</span>
@@ -586,22 +686,35 @@ export default function PropMarketDetail() {
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Potential Payout</span>
                   <span className="font-medium tabular-nums text-green-600 dark:text-green-400">
-                    ${((totalStake + parseFloat(betAmount)) * (parseFloat(betAmount) / ((betOutcome === "yes" ? market.totalYesStake : market.totalNoStake) + parseFloat(betAmount)))).toFixed(2)}
+                    ${((totalStake + betAmountNum) * (betAmountNum / ((betOutcome === "yes" ? market.totalYesStake : market.totalNoStake) + betAmountNum))).toFixed(2)}
                   </span>
                 </div>
               </div>
             )}
+
+            <div className="bg-blue-500/10 rounded-lg p-3 text-sm text-blue-700 dark:text-blue-300">
+              <p>You will be asked to sign a Stellar transaction to transfer ${betAmountNum.toFixed(2)} USDC from your wallet. Payouts are distributed automatically when the market resolves.</p>
+            </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setBetOpen(false)}>Cancel</Button>
             <Button
               onClick={handleBet}
-              disabled={isBetting || !betAmount || parseFloat(betAmount) <= 0}
+              disabled={isBetting || !betAmount || betAmountNum <= 0 || !walletAddress || !canAffordBet}
               data-testid="button-confirm-bet"
             >
-              {isBetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DollarSign className="mr-2 h-4 w-4" />}
-              {isBetting ? "Placing..." : "Place Bet"}
+              {isBetting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing...
+                </>
+              ) : (
+                <>
+                  <Wallet className="mr-2 h-4 w-4" />
+                  Sign & Place Bet
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

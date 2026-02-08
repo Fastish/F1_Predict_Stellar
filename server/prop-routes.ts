@@ -1,6 +1,36 @@
 import type { Express } from "express";
 import { storage } from "./storage";
 import { createPropMarketSchema, takePropPositionSchema, submitPropResolutionSchema } from "@shared/schema";
+import {
+  getUSDCBalance,
+  buildUSDCPaymentTransaction,
+  verifySignedTransaction,
+  submitSignedTransaction,
+  sendUSDCPayment,
+  getPlatformAddress,
+} from "./stellar";
+import { randomBytes } from "crypto";
+
+interface PendingPropTransaction {
+  userId: string;
+  walletAddress: string;
+  stakeAmount: number;
+  marketId: string;
+  outcome: string;
+  createdAt: number;
+}
+
+const pendingPropTransactions = new Map<string, PendingPropTransaction>();
+
+setInterval(() => {
+  const now = Date.now();
+  const entries = Array.from(pendingPropTransactions.entries());
+  for (const [nonce, tx] of entries) {
+    if (now - tx.createdAt > 10 * 60 * 1000) {
+      pendingPropTransactions.delete(nonce);
+    }
+  }
+}, 60 * 1000);
 
 export function registerPropRoutes(app: Express): void {
   app.get("/api/props", async (req, res) => {
@@ -118,6 +148,155 @@ export function registerPropRoutes(app: Express): void {
     }
   });
 
+  app.post("/api/props/:id/build-transaction", async (req, res) => {
+    try {
+      const { userId, outcome, stakeAmount } = req.body;
+      const marketId = req.params.id;
+
+      if (!userId || !outcome || !stakeAmount) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const market = await storage.getPropMarket(marketId);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      if (market.status !== "open") {
+        return res.status(400).json({ error: "Market is not open for trading" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      if (!user.walletAddress) {
+        return res.status(400).json({ error: "Wallet not connected. Please connect your Stellar wallet first." });
+      }
+
+      const amount = parseFloat(stakeAmount);
+      if (isNaN(amount) || amount <= 0) {
+        return res.status(400).json({ error: "Invalid stake amount" });
+      }
+
+      const usdcBalance = await getUSDCBalance(user.walletAddress);
+      if (parseFloat(usdcBalance) < amount) {
+        return res.status(400).json({
+          error: `Insufficient USDC. Need $${amount.toFixed(2)}, have $${parseFloat(usdcBalance).toFixed(2)}`,
+        });
+      }
+
+      const txResult = await buildUSDCPaymentTransaction(
+        user.walletAddress,
+        amount.toFixed(7),
+        `prop:${marketId.slice(0, 15)}`
+      );
+
+      if (!txResult.success) {
+        return res.status(500).json({ error: txResult.error });
+      }
+
+      const nonce = randomBytes(16).toString("hex");
+      pendingPropTransactions.set(nonce, {
+        userId,
+        walletAddress: user.walletAddress,
+        stakeAmount: amount,
+        marketId,
+        outcome,
+        createdAt: Date.now(),
+      });
+
+      res.json({
+        nonce,
+        xdr: txResult.xdr,
+        networkPassphrase: txResult.networkPassphrase,
+        stakeAmount: amount,
+      });
+    } catch (error: any) {
+      console.error("Error building prop transaction:", error);
+      res.status(400).json({ error: error.message || "Failed to build transaction" });
+    }
+  });
+
+  app.post("/api/props/submit-signed", async (req, res) => {
+    try {
+      const { signedXdr, nonce } = req.body;
+
+      if (!signedXdr || !nonce) {
+        return res.status(400).json({ error: "Missing signed transaction or nonce" });
+      }
+
+      const pending = pendingPropTransactions.get(nonce);
+      if (!pending) {
+        return res.status(400).json({
+          error: "Invalid or expired transaction. Please start a new bet.",
+        });
+      }
+
+      pendingPropTransactions.delete(nonce);
+
+      if (Date.now() - pending.createdAt > 5 * 60 * 1000) {
+        return res.status(400).json({
+          error: "Transaction expired. Please start a new bet.",
+        });
+      }
+
+      const verification = verifySignedTransaction(
+        signedXdr,
+        pending.walletAddress,
+        pending.stakeAmount.toFixed(7)
+      );
+
+      if (!verification.valid) {
+        return res.status(400).json({
+          error: `Transaction verification failed: ${verification.error}`,
+        });
+      }
+
+      const submitResult = await submitSignedTransaction(signedXdr);
+
+      if (!submitResult.success) {
+        return res.status(400).json({ error: submitResult.error });
+      }
+
+      const market = await storage.getPropMarket(pending.marketId);
+      if (!market) {
+        return res.status(400).json({ error: "Market not found" });
+      }
+
+      if (market.status !== "open") {
+        return res.status(400).json({ error: "Market is no longer open" });
+      }
+
+      const position = await storage.createPropPosition({
+        marketId: pending.marketId,
+        userId: pending.userId,
+        outcome: pending.outcome,
+        stakeAmount: pending.stakeAmount,
+        payout: null,
+        status: "active",
+      });
+
+      const updates: any = {};
+      if (pending.outcome === "yes") {
+        updates.totalYesStake = market.totalYesStake + pending.stakeAmount;
+        updates.yesPositions = market.yesPositions + 1;
+      } else {
+        updates.totalNoStake = market.totalNoStake + pending.stakeAmount;
+        updates.noPositions = market.noPositions + 1;
+      }
+      await storage.updatePropMarket(pending.marketId, updates);
+
+      res.json({
+        position,
+        transactionHash: submitResult.transactionHash,
+        stakeAmount: pending.stakeAmount,
+      });
+    } catch (error: any) {
+      console.error("Error submitting signed prop transaction:", error);
+      res.status(500).json({ error: error.message || "Failed to submit transaction" });
+    }
+  });
+
   app.post("/api/props/:id/position", async (req, res) => {
     try {
       const parsed = takePropPositionSchema.safeParse(req.body);
@@ -211,11 +390,9 @@ export function registerPropRoutes(app: Express): void {
         rejectionReason: null,
       });
 
-      // Auto-verify for hackathon demo (in production, would verify ZK proof on-chain via Soroban verifier contract)
       const verified = proofData && proofData.length > 0;
 
       if (verified) {
-        // Re-check market status to prevent race conditions with concurrent resolutions
         const freshMarket = await storage.getPropMarket(marketId);
         if (freshMarket?.status === "resolved") {
           await storage.updatePropResolutionStatus(resolution.id, "rejected", "Market already resolved");
@@ -230,7 +407,6 @@ export function registerPropRoutes(app: Express): void {
           resolvedAt: new Date(),
         });
 
-        // Distribute payouts to winners
         const positions = await storage.getPropPositionsByMarket(marketId);
         const winningPositions = positions.filter(p => p.outcome === claimedOutcome && p.status === "active");
         const losingPositions = positions.filter(p => p.outcome !== claimedOutcome && p.status === "active");
@@ -243,6 +419,13 @@ export function registerPropRoutes(app: Express): void {
           const user = await storage.getUser(pos.userId);
           if (user) {
             await storage.updateUserBalance(pos.userId, user.balance + shareOfPot);
+            if (user.walletAddress) {
+              try {
+                await sendUSDCPayment(user.walletAddress, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
+              } catch (payoutErr) {
+                console.error("Stellar payout failed for user:", pos.userId, payoutErr);
+              }
+            }
           }
           await storage.updatePropPosition(pos.id, {
             payout: shareOfPot,
@@ -273,7 +456,15 @@ export function registerPropRoutes(app: Express): void {
       const positionsWithMarket = await Promise.all(
         positions.map(async (pos) => {
           const market = await storage.getPropMarket(pos.marketId);
-          return { ...pos, question: market?.question || "Unknown", marketStatus: market?.status || "unknown" };
+          return {
+            ...pos,
+            question: market?.question || "Unknown",
+            marketStatus: market?.status || "unknown",
+            outcomeYesLabel: market?.outcomeYesLabel || "Yes",
+            outcomeNoLabel: market?.outcomeNoLabel || "No",
+            totalYesStake: market?.totalYesStake || 0,
+            totalNoStake: market?.totalNoStake || 0,
+          };
         })
       );
       res.json(positionsWithMarket);

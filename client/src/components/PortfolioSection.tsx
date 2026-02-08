@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TrendingUp, TrendingDown, Wallet, PiggyBank, BarChart3, Loader2, Clock, CheckCircle, Car, User, Minus, Plus } from "lucide-react";
+import { TrendingUp, TrendingDown, Wallet, PiggyBank, BarChart3, Loader2, Clock, CheckCircle, Car, User, Minus, Plus, Zap } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useWallet } from "@/context/WalletContext";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
 
 interface USDCBalanceResponse {
   address: string;
@@ -65,6 +66,23 @@ interface Pool {
   outcomes: PoolOutcome[];
 }
 
+interface PropPosition {
+  id: string;
+  marketId: string;
+  userId: string;
+  outcome: string;
+  stakeAmount: number;
+  payout: number | null;
+  status: string;
+  createdAt: string;
+  question: string;
+  marketStatus: string;
+  outcomeYesLabel: string;
+  outcomeNoLabel: string;
+  totalYesStake: number;
+  totalNoStake: number;
+}
+
 export function PortfolioSection() {
   const { teams, userId } = useMarket();
   const { walletAddress } = useWallet();
@@ -83,6 +101,11 @@ export function PortfolioSection() {
 
   const { data: positions = [], isLoading: isLoadingPositions } = useQuery<PoolPosition[]>({
     queryKey: ["/api/pools/positions", userId],
+    enabled: !!userId,
+  });
+
+  const { data: propPositions = [], isLoading: isLoadingPropPositions } = useQuery<PropPosition[]>({
+    queryKey: ["/api/props/user", userId, "positions"],
     enabled: !!userId,
   });
 
@@ -119,10 +142,15 @@ export function PortfolioSection() {
   const totalPositionsValue = positions.reduce((sum, p) => sum + p.currentValue, 0);
   const totalCost = positions.reduce((sum, p) => sum + p.totalCost, 0);
   const totalPnl = positions.reduce((sum, p) => sum + p.pnl, 0);
-  const pnlPercent = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
-  const isPositive = totalPnl >= 0;
 
-  const totalPortfolioValue = totalPositionsValue + cashBalance;
+  const totalPropStaked = propPositions.reduce((sum, p) => sum + p.stakeAmount, 0);
+  const activePropPositions = propPositions.filter(p => p.status === "active");
+  const wonPropPositions = propPositions.filter(p => p.status === "won");
+  const totalPropWinnings = wonPropPositions.reduce((sum, p) => sum + (p.payout || 0), 0);
+
+  const totalPortfolioValue = totalPositionsValue + cashBalance + totalPropStaked;
+
+  const isPositive = totalPnl >= 0;
 
   const sortedPositions = [...positions].sort((a, b) => b.currentValue - a.currentValue);
 
@@ -238,22 +266,16 @@ export function PortfolioSection() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Positions Value
+                Prop Markets
               </CardTitle>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              <Zap className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold tabular-nums" data-testid="text-holdings-value">
-                ${totalPositionsValue.toFixed(2)}
+              <div className="text-2xl font-bold tabular-nums" data-testid="text-prop-staked">
+                ${totalPropStaked.toFixed(2)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                <span className="inline-flex items-center gap-1">
-                  <Car className="h-3 w-3" /> {teamPositions.length}
-                </span>
-                <span className="mx-2">|</span>
-                <span className="inline-flex items-center gap-1">
-                  <User className="h-3 w-3" /> {driverPositions.length}
-                </span>
+                {activePropPositions.length} active | {wonPropPositions.length} won
               </p>
             </CardContent>
           </Card>
@@ -281,7 +303,7 @@ export function PortfolioSection() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Unrealized P&L
+                Pool P&L
               </CardTitle>
               {isPositive ? (
                 <TrendingUp className="h-4 w-4 text-green-500 dark:text-green-400" />
@@ -296,15 +318,102 @@ export function PortfolioSection() {
                 }`}
                 data-testid="text-pnl"
               >
-                {isPositive ? "+" : ""}${totalPnl.toFixed(2)} ({pnlPercent.toFixed(1)}%)
+                {isPositive ? "+" : ""}${totalPnl.toFixed(2)}
               </div>
             </CardContent>
           </Card>
         </div>
 
+        {/* Prop Market Positions */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-primary" />
+              Prop Market Positions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingPropPositions ? (
+              <div className="py-8 flex justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : propPositions.length === 0 ? (
+              <div className="py-8 text-center">
+                <p className="text-muted-foreground mb-3">
+                  You don't have any prop market positions yet.
+                </p>
+                <Link href="/props">
+                  <Button variant="outline" size="sm" data-testid="button-browse-props">
+                    Browse Prop Markets
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {propPositions.map((pos) => {
+                  const totalStake = pos.totalYesStake + pos.totalNoStake;
+                  const potentialPayout = totalStake > 0
+                    ? (pos.stakeAmount / (pos.outcome === "yes" ? pos.totalYesStake : pos.totalNoStake)) * totalStake
+                    : pos.stakeAmount;
+
+                  return (
+                    <Link href={`/props/${pos.marketId}`} key={pos.id}>
+                      <div
+                        className="flex items-center justify-between gap-4 p-3 rounded-md border hover-elevate cursor-pointer flex-wrap"
+                        data-testid={`prop-position-${pos.id}`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          {pos.outcome === "yes" ? (
+                            <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
+                              <TrendingUp className="h-4 w-4 text-green-500" />
+                            </div>
+                          ) : (
+                            <div className="h-8 w-8 rounded-full bg-red-500/10 flex items-center justify-center shrink-0">
+                              <TrendingDown className="h-4 w-4 text-red-500" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{pos.question}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {pos.outcome === "yes" ? pos.outcomeYesLabel : pos.outcomeNoLabel} | Staked ${pos.stakeAmount.toFixed(2)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          {pos.status === "active" && (
+                            <div className="text-right">
+                              <p className="text-sm font-medium tabular-nums text-green-600 dark:text-green-400">
+                                ${potentialPayout.toFixed(2)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">potential</p>
+                            </div>
+                          )}
+                          {pos.status === "won" && pos.payout != null && (
+                            <Badge variant="default" className="bg-green-600">Won ${pos.payout.toFixed(2)}</Badge>
+                          )}
+                          {pos.status === "lost" && (
+                            <Badge variant="secondary">Lost</Badge>
+                          )}
+                          {pos.status === "active" && (
+                            <Badge variant="outline">Active</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pool Positions */}
         <Card>
           <CardHeader>
-            <CardTitle>Positions Breakdown</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Championship Pool Positions
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {isLoadingPositions ? (
@@ -313,7 +422,7 @@ export function PortfolioSection() {
               </div>
             ) : sortedPositions.length === 0 ? (
               <p className="py-8 text-center text-muted-foreground">
-                You don't have any positions yet. Start trading to build your portfolio!
+                You don't have any pool positions yet. Start trading to build your portfolio!
               </p>
             ) : (
               <div className="space-y-4">
