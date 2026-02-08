@@ -124,6 +124,9 @@ export default function PropMarketDetail() {
   const [resolveSourceUrl, setResolveSourceUrl] = useState("");
   const [sourceEvidence, setSourceEvidence] = useState("");
   const [isResolving, setIsResolving] = useState(false);
+  const [isAutoResolving, setIsAutoResolving] = useState(false);
+  const [livePriceData, setLivePriceData] = useState<{ price: number; symbol: string; coinId: string } | null>(null);
+  const [isFetchingPrice, setIsFetchingPrice] = useState(false);
 
   const { userId } = useMarket();
   const { data: user } = useQuery<{ id: string; username: string; balance: number; walletAddress: string | null }>({
@@ -251,6 +254,59 @@ export default function PropMarketDetail() {
       toast({ title: "Error", description: error.message || "Failed to submit resolution", variant: "destructive" });
     } finally {
       setIsResolving(false);
+    }
+  };
+
+  const isCryptoMarket = market?.resolutionSourceUrl?.includes("coingecko.com");
+
+  const handleFetchLivePrice = async () => {
+    if (!market?.resolutionSourceUrl) return;
+    const urlMatch = market.resolutionSourceUrl.match(/ids=([a-z0-9_-]+)/i);
+    if (!urlMatch) {
+      toast({ title: "Error", description: "Could not parse coin ID from resolution source", variant: "destructive" });
+      return;
+    }
+    const coinId = urlMatch[1];
+
+    setIsFetchingPrice(true);
+    try {
+      const response = await fetch(`/api/crypto/price/${coinId}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setLivePriceData({ price: result.price, symbol: result.symbol, coinId: result.coinId });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to fetch price", variant: "destructive" });
+    } finally {
+      setIsFetchingPrice(false);
+    }
+  };
+
+  const handleAutoResolve = async () => {
+    if (!user?.id || !market) return;
+
+    setIsAutoResolving(true);
+    try {
+      const response = await fetch(`/api/crypto/verify-and-resolve/${marketId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+
+      queryClient.invalidateQueries({ queryKey: ["/api/props", marketId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stellar/balance", walletAddress] });
+      queryClient.invalidateQueries({ queryKey: ["/api/props/user", userId, "positions"] });
+
+      toast({
+        title: "Market Resolved via Live Price",
+        description: `${result.proofData.coinId.toUpperCase()} price: $${result.livePrice.toLocaleString()} | Target: $${result.targetPrice.toLocaleString()} | Outcome: ${result.outcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}. ${result.payoutsDistributed} payouts distributed.`,
+      });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to auto-resolve", variant: "destructive" });
+    } finally {
+      setIsAutoResolving(false);
     }
   };
 
@@ -502,17 +558,80 @@ export default function PropMarketDetail() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Zap className="h-5 w-5 text-primary" />
-                  Request Resolution with ZK Proof
+                  Resolve This Market
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Anyone can submit a zero-knowledge proof to resolve this market. The proof verifies the outcome is correct without trusting any single party.
-                </p>
-                <Button onClick={() => setResolveOpen(true)} data-testid="button-submit-proof">
-                  <FileCheck className="mr-2 h-4 w-4" />
-                  Submit Resolution Proof
-                </Button>
+              <CardContent className="flex flex-col gap-4">
+                {isCryptoMarket && (
+                  <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Zap className="h-4 w-4 text-primary" />
+                      <span className="text-sm font-semibold">Auto-Verify with Live Price</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      This market is linked to a CoinGecko price feed. Fetch the live price and automatically resolve the market.
+                    </p>
+
+                    <div className="flex flex-col gap-3">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleFetchLivePrice}
+                        disabled={isFetchingPrice}
+                        data-testid="button-fetch-live-price"
+                      >
+                        {isFetchingPrice ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <TrendingUp className="mr-2 h-4 w-4" />
+                        )}
+                        {isFetchingPrice ? "Fetching..." : "Preview Live Price"}
+                      </Button>
+
+                      {livePriceData && (
+                        <div className="rounded-md bg-muted p-3">
+                          <p className="text-sm">
+                            <span className="font-semibold">{livePriceData.symbol}</span> current price:{" "}
+                            <span className="font-bold tabular-nums text-primary">${livePriceData.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Source: CoinGecko API (live)
+                          </p>
+                        </div>
+                      )}
+
+                      <Button
+                        onClick={handleAutoResolve}
+                        disabled={isAutoResolving}
+                        data-testid="button-auto-resolve"
+                      >
+                        {isAutoResolving ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Verifying & Resolving...
+                          </>
+                        ) : (
+                          <>
+                            <Shield className="mr-2 h-4 w-4" />
+                            Verify & Resolve with Live Price
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    {isCryptoMarket
+                      ? "Or submit a manual ZK proof to resolve this market."
+                      : "Submit a zero-knowledge proof to resolve this market. The proof verifies the outcome is correct without trusting any single party."}
+                  </p>
+                  <Button variant="outline" onClick={() => setResolveOpen(true)} data-testid="button-submit-proof">
+                    <FileCheck className="mr-2 h-4 w-4" />
+                    Submit Manual Resolution Proof
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           )}

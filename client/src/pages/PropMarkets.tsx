@@ -20,6 +20,7 @@ import {
   Filter,
   AlertCircle,
 } from "lucide-react";
+import { CryptoMarketCreator } from "@/components/CryptoMarketCreator";
 
 interface PropMarket {
   id: string;
@@ -199,6 +200,12 @@ export default function PropMarkets() {
               Create Market
             </Button>
           </div>
+        </div>
+      </section>
+
+      <section className="py-6">
+        <div className="mx-auto max-w-7xl px-4">
+          <CryptoMarketCreator />
         </div>
       </section>
 

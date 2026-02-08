@@ -25,6 +25,7 @@ import { randomBytes } from "crypto";
 import { registerPoolRoutes } from "./pool-routes";
 import { registerProofRoutes } from "./proof-routes";
 import { registerPropRoutes } from "./prop-routes";
+import { registerCryptoRoutes } from "./crypto-routes";
 
 // In-memory store for pending transaction expectations
 // Key: nonce, Value: { userId, walletAddress, collateralAmount, orderDetails, createdAt }
@@ -71,6 +72,9 @@ export async function registerRoutes(
 
   // Register prop market routes (non-blocking)
   registerPropRoutes(app);
+
+  // Register crypto price API routes (non-blocking)
+  registerCryptoRoutes(app);
 
   // ============ Teams/Market Routes ============
   

@@ -87,5 +87,18 @@ The app uses Stellar Wallet Kit v2 (static API pattern) for multi-wallet support
 - **Wallet Required**: Creating markets requires a connected wallet
 - **State Persistence**: Wallet address saved to localStorage, Kit events update state automatically
 
+### Crypto Price Integration (CoinGecko)
+- **Routes**: `server/crypto-routes.ts` - registered via `registerCryptoRoutes(app)` in routes.ts
+- **API**: CoinGecko free public API (no API key required)
+- **Supported Coins**: BTC, ETH, XLM, SOL, XRP, ADA, DOGE, DOT, AVAX, LINK
+- **Endpoints**:
+  - `GET /api/crypto/coins` - list supported coins
+  - `GET /api/crypto/prices` - batch price fetch for all coins
+  - `GET /api/crypto/price/:coinId` - single coin price with 24h change
+  - `POST /api/crypto/create-price-market` - create a prop market tied to a crypto price target
+  - `POST /api/crypto/verify-and-resolve/:marketId` - auto-fetch live price from CoinGecko, compare to target, resolve market and distribute payouts
+- **Frontend**: `CryptoMarketCreator` component on PropMarkets page shows live prices and quick-create dialog
+- **Resolution Flow**: PropMarketDetail detects CoinGecko-linked markets and shows "Verify & Resolve with Live Price" button that auto-fetches price and resolves
+
 ### Development Tools
 - Replit-specific plugins: vite-plugin-runtime-error-modal, vite-plugin-cartographer, vite-plugin-dev-banner
