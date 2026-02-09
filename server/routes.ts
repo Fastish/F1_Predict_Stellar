@@ -762,6 +762,24 @@ export async function registerRoutes(
     }
   });
 
+  // Delete a prop market (admin only)
+  app.delete("/api/admin/props/:id", requireAdmin, async (req, res) => {
+    try {
+      const market = await storage.getPropMarket(req.params.id);
+      if (!market) {
+        return res.status(404).json({ error: "Market not found" });
+      }
+      const deleted = await storage.deletePropMarket(req.params.id);
+      if (!deleted) {
+        return res.status(500).json({ error: "Failed to delete market" });
+      }
+      res.json({ success: true, deletedMarketId: req.params.id });
+    } catch (error) {
+      console.error("Error deleting prop market:", error);
+      res.status(500).json({ error: "Failed to delete market" });
+    }
+  });
+
   // ============ Season Management Routes ============
 
   // Get current season status

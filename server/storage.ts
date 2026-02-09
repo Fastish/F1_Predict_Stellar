@@ -157,6 +157,7 @@ export interface IStorage {
   getPropMarkets(status?: string, category?: string): Promise<PropMarket[]>;
   getPropMarket(id: string): Promise<PropMarket | undefined>;
   updatePropMarket(id: string, updates: Partial<PropMarket>): Promise<PropMarket | undefined>;
+  deletePropMarket(id: string): Promise<boolean>;
   
   // Prop Positions
   createPropPosition(position: InsertPropPosition): Promise<PropPosition>;
@@ -1188,6 +1189,13 @@ export class DatabaseStorage implements IStorage {
   async updatePropMarket(id: string, updates: Partial<PropMarket>): Promise<PropMarket | undefined> {
     const [market] = await db.update(propMarkets).set(updates).where(eq(propMarkets.id, id)).returning();
     return market || undefined;
+  }
+
+  async deletePropMarket(id: string): Promise<boolean> {
+    await db.delete(propResolutions).where(eq(propResolutions.marketId, id));
+    await db.delete(propPositions).where(eq(propPositions.marketId, id));
+    const result = await db.delete(propMarkets).where(eq(propMarkets.id, id)).returning();
+    return result.length > 0;
   }
 
   // Prop Positions
