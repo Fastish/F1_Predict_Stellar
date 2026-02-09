@@ -336,6 +336,33 @@ export function CryptoMarketCreator() {
               </div>
               {resolutionType === "time-bound" && (
                 <div className="mt-2">
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[
+                      { label: "5 min", minutes: 5 },
+                      { label: "10 min", minutes: 10 },
+                      { label: "30 min", minutes: 30 },
+                      { label: "1 hour", minutes: 60 },
+                      { label: "4 hours", minutes: 240 },
+                      { label: "1 day", minutes: 1440 },
+                      { label: "1 week", minutes: 10080 },
+                    ].map((preset) => {
+                      const presetTime = new Date(Date.now() + preset.minutes * 60 * 1000);
+                      const presetValue = presetTime.toISOString().slice(0, 16);
+                      const isSelected = resolutionDateTime === presetValue;
+                      return (
+                        <Button
+                          key={preset.label}
+                          type="button"
+                          size="sm"
+                          variant={isSelected ? "default" : "outline"}
+                          onClick={() => setResolutionDateTime(presetValue)}
+                          data-testid={`button-crypto-preset-${preset.label.replace(/\s/g, "-")}`}
+                        >
+                          {preset.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
                   <Input
                     type="datetime-local"
                     min={getMinDateTime()}
@@ -344,7 +371,7 @@ export function CryptoMarketCreator() {
                     data-testid="input-crypto-resolution-datetime"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Market becomes eligible for resolution at this time.
+                    Pick a quick preset or choose a custom time.
                   </p>
                   {resolutionDateTime && (
                     <div className="mt-1 flex items-center gap-1.5 text-xs">

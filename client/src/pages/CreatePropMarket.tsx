@@ -313,6 +313,33 @@ export default function CreatePropMarket() {
               {resolutionType === "time-bound" && (
                 <div className="rounded-md border border-primary/20 bg-primary/5 p-4">
                   <label className="text-sm font-medium mb-1.5 block">Resolution Date & Time</label>
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {[
+                      { label: "5 min", minutes: 5 },
+                      { label: "10 min", minutes: 10 },
+                      { label: "30 min", minutes: 30 },
+                      { label: "1 hour", minutes: 60 },
+                      { label: "4 hours", minutes: 240 },
+                      { label: "1 day", minutes: 1440 },
+                      { label: "1 week", minutes: 10080 },
+                    ].map((preset) => {
+                      const presetTime = new Date(Date.now() + preset.minutes * 60 * 1000);
+                      const presetValue = presetTime.toISOString().slice(0, 16);
+                      const isSelected = resolutionDateTime === presetValue;
+                      return (
+                        <Button
+                          key={preset.label}
+                          type="button"
+                          size="sm"
+                          variant={isSelected ? "default" : "outline"}
+                          onClick={() => setResolutionDateTime(presetValue)}
+                          data-testid={`button-preset-${preset.label.replace(/\s/g, "-")}`}
+                        >
+                          {preset.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
                   <Input
                     type="datetime-local"
                     min={getMinDateTime()}
@@ -321,7 +348,7 @@ export default function CreatePropMarket() {
                     data-testid="input-resolution-datetime"
                   />
                   <p className="text-xs text-muted-foreground mt-1.5">
-                    The market will become eligible for resolution at this exact time. Must be at least 5 minutes in the future.
+                    Pick a quick preset above, or choose a custom date and time.
                   </p>
                   {resolutionDateTime && (
                     <div className="mt-2 flex items-center gap-2 text-sm">
