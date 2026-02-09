@@ -115,7 +115,7 @@ function PropMarketCard({ market }: { market: PropMarket }) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground flex-wrap">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1">
                 <DollarSign className="h-3 w-3" />
@@ -126,10 +126,21 @@ function PropMarketCard({ market }: { market: PropMarket }) {
                 <span className="tabular-nums">{market.positionCount}</span>
               </span>
             </div>
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {new Date(market.createdAt).toLocaleDateString()}
-            </span>
+            {market.expiresAt ? (
+              <span className="flex items-center gap-1" data-testid={`text-market-timing-${market.id}`}>
+                <Clock className="h-3 w-3 text-primary" />
+                <span className="tabular-nums">
+                  {new Date(market.expiresAt) > new Date()
+                    ? `Resolves ${new Date(market.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
+                    : `Expired ${new Date(market.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+                </span>
+              </span>
+            ) : (
+              <span className="flex items-center gap-1" data-testid={`text-market-timing-${market.id}`}>
+                <Zap className="h-3 w-3" />
+                Event-based
+              </span>
+            )}
           </div>
 
           {market.status === "resolved" && market.resolvedOutcome && (

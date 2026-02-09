@@ -33,6 +33,8 @@ import {
   ArrowDown,
   RefreshCw,
   ExternalLink,
+  Clock,
+  CalendarClock,
 } from "lucide-react";
 
 interface CoinPrice {
@@ -54,6 +56,8 @@ export function CryptoMarketCreator() {
   const [direction, setDirection] = useState<"above" | "below">("above");
   const [stakeAmount, setStakeAmount] = useState("10");
   const [isCreating, setIsCreating] = useState(false);
+  const [resolutionType, setResolutionType] = useState<"time-bound" | "event-based">("time-bound");
+  const [resolutionDateTime, setResolutionDateTime] = useState("");
 
   const { data: prices = {}, isLoading: isLoadingPrices, refetch: refetchPrices } = useQuery<Record<string, CoinPrice>>({
     queryKey: ["/api/crypto/prices"],
@@ -72,6 +76,12 @@ export function CryptoMarketCreator() {
     setCreateOpen(true);
   };
 
+  const getMinDateTime = () => {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() + 5);
+    return now.toISOString().slice(0, 16);
+  };
+
   const handleCreate = async () => {
     if (!userId || !walletAddress) {
       toast({ title: "Wallet Required", description: "Please connect your Stellar wallet to create a market.", variant: "destructive" });
@@ -84,18 +94,37 @@ export function CryptoMarketCreator() {
       return;
     }
 
+    if (resolutionType === "time-bound" && !resolutionDateTime) {
+      toast({ title: "Error", description: "Please select a resolution date and time.", variant: "destructive" });
+      return;
+    }
+
+    if (resolutionType === "time-bound" && resolutionDateTime) {
+      const selectedTime = new Date(resolutionDateTime);
+      if (selectedTime <= new Date()) {
+        toast({ title: "Error", description: "Resolution time must be in the future.", variant: "destructive" });
+        return;
+      }
+    }
+
     setIsCreating(true);
     try {
+      const body: Record<string, unknown> = {
+        creatorId: userId,
+        coinId: selectedCoin,
+        targetPrice: target,
+        direction,
+        stakeAmount: parseFloat(stakeAmount) || 10,
+      };
+
+      if (resolutionType === "time-bound" && resolutionDateTime) {
+        body.expiresAt = new Date(resolutionDateTime).toISOString();
+      }
+
       const response = await fetch("/api/crypto/create-price-market", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          creatorId: userId,
-          coinId: selectedCoin,
-          targetPrice: target,
-          direction,
-          stakeAmount: parseFloat(stakeAmount) || 10,
-        }),
+        body: JSON.stringify(body),
       });
 
       const result = await response.json();
@@ -266,6 +295,69 @@ export function CryptoMarketCreator() {
               />
             </div>
 
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <CalendarClock className="h-4 w-4 text-primary" />
+                <label className="text-sm font-medium">Resolution Timing</label>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResolutionType("time-bound")}
+                  className={`flex flex-col gap-1 rounded-md border p-3 text-left transition-colors ${
+                    resolutionType === "time-bound"
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover-elevate"
+                  }`}
+                  data-testid="button-crypto-time-bound"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Clock className={`h-3.5 w-3.5 ${resolutionType === "time-bound" ? "text-primary" : "text-muted-foreground"}`} />
+                    <span className="text-xs font-semibold">Time-Bound</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Resolves at a specific time</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResolutionType("event-based")}
+                  className={`flex flex-col gap-1 rounded-md border p-3 text-left transition-colors ${
+                    resolutionType === "event-based"
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover-elevate"
+                  }`}
+                  data-testid="button-crypto-event-based"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Zap className={`h-3.5 w-3.5 ${resolutionType === "event-based" ? "text-primary" : "text-muted-foreground"}`} />
+                    <span className="text-xs font-semibold">Event-Based</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Resolves when price hits target</p>
+                </button>
+              </div>
+              {resolutionType === "time-bound" && (
+                <div className="mt-2">
+                  <Input
+                    type="datetime-local"
+                    min={getMinDateTime()}
+                    value={resolutionDateTime}
+                    onChange={(e) => setResolutionDateTime(e.target.value)}
+                    data-testid="input-crypto-resolution-datetime"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Market becomes eligible for resolution at this time.
+                  </p>
+                  {resolutionDateTime && (
+                    <div className="mt-1 flex items-center gap-1.5 text-xs">
+                      <Clock className="h-3 w-3 text-primary" />
+                      <span className="text-muted-foreground">
+                        Resolves: <span className="font-medium text-foreground">{new Date(resolutionDateTime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="rounded-md bg-primary/5 border border-primary/10 p-3">
               <div className="flex items-center gap-2 mb-1">
                 <ExternalLink className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -281,7 +373,7 @@ export function CryptoMarketCreator() {
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
             <Button
               onClick={handleCreate}
-              disabled={isCreating || !targetPrice || parseFloat(targetPrice) <= 0 || !walletAddress}
+              disabled={isCreating || !targetPrice || parseFloat(targetPrice) <= 0 || !walletAddress || (resolutionType === "time-bound" && !resolutionDateTime)}
               data-testid="button-confirm-crypto-market"
             >
               {isCreating ? (

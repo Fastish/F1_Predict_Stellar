@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "./ThemeToggle";
 import { useWallet } from "@/context/WalletContext";
-import { useState } from "react";
+import { useMarket } from "@/context/MarketContext";
+import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -22,9 +23,11 @@ interface USDCBalanceResponse {
 
 export function Header() {
   const { walletAddress, isConnecting, connectWallet, disconnectWallet } = useWallet();
+  const { userId } = useMarket();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
   const { toast } = useToast();
+  const linkedWalletRef = useRef<string | null>(null);
 
   const { data: usdcBalance, isLoading: isLoadingBalance } = useQuery<USDCBalanceResponse>({
     queryKey: ["/api/stellar/balance", walletAddress],
@@ -32,6 +35,30 @@ export function Header() {
   });
 
   const [location] = useLocation();
+
+  useEffect(() => {
+    if (walletAddress && userId && linkedWalletRef.current !== walletAddress) {
+      fetch(`/api/users/${userId}/link-wallet`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ walletAddress }),
+      }).then(async (res) => {
+        if (res.ok) {
+          linkedWalletRef.current = walletAddress;
+        } else {
+          const data = await res.json().catch(() => ({}));
+          console.error("Failed to link wallet:", data.error);
+          toast({
+            title: "Wallet Link Issue",
+            description: data.error || "Could not link wallet to your account. Betting may not work until resolved.",
+            variant: "destructive",
+          });
+        }
+      }).catch((err) => {
+        console.error("Failed to link wallet to user:", err);
+      });
+    }
+  }, [walletAddress, userId, toast]);
 
   const handleConnectClick = async () => {
     if (walletAddress) {
