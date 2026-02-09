@@ -381,6 +381,49 @@ export function getPlatformAddress(): string | null {
   return Stellar.Keypair.fromSecret(secretKey).publicKey();
 }
 
+export async function ensurePlatformUSDCTrustline(): Promise<void> {
+  const secretKey = process.env.STELLAR_SECRET_KEY;
+  if (!secretKey) {
+    console.warn("[Stellar] No STELLAR_SECRET_KEY configured, skipping trustline setup");
+    return;
+  }
+
+  const keypair = Stellar.Keypair.fromSecret(secretKey);
+  const publicKey = keypair.publicKey();
+
+  try {
+    const hasTrust = await hasUSDCTrustline(publicKey);
+    if (hasTrust) {
+      console.log(`[Stellar] Platform account ${publicKey.slice(0, 8)}... already has USDC trustline`);
+      return;
+    }
+
+    console.log(`[Stellar] Adding USDC trustline for platform account ${publicKey.slice(0, 8)}...`);
+
+    const account = await server.loadAccount(publicKey);
+    const transaction = new Stellar.TransactionBuilder(account, {
+      fee: "100000",
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        Stellar.Operation.changeTrust({
+          asset: USDC_ASSET,
+        })
+      )
+      .setTimeout(180)
+      .build();
+
+    transaction.sign(keypair);
+    const result = await server.submitTransaction(transaction);
+    console.log(`[Stellar] USDC trustline added successfully. Hash: ${result.hash}`);
+  } catch (error: any) {
+    console.error("[Stellar] Failed to set up USDC trustline:", error.message);
+    if (error.response?.data?.extras?.result_codes) {
+      console.error("[Stellar] Error codes:", JSON.stringify(error.response.data.extras.result_codes));
+    }
+  }
+}
+
 export {
   USDC_ASSET,
   USDC_ISSUER,

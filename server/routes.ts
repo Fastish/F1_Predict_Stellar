@@ -15,6 +15,7 @@ import {
   submitSignedTransaction,
   verifySignedTransaction,
   getPlatformAddress,
+  ensurePlatformUSDCTrustline,
   USE_TESTNET,
   USDC_ISSUER,
   NETWORK_PASSPHRASE
@@ -1215,6 +1216,12 @@ export async function registerRoutes(
 // This prevents deployment timeouts caused by slow startup operations
 export async function initializeAfterListen(): Promise<void> {
   console.log("Starting deferred initialization...");
+
+  try {
+    await ensurePlatformUSDCTrustline();
+  } catch (error) {
+    console.error("Failed to ensure platform USDC trustline:", error);
+  }
   
   // Seed teams and drivers
   await storage.seedTeams();
