@@ -270,6 +270,7 @@ export function registerPropRoutes(app: Express): void {
       const position = await storage.createPropPosition({
         marketId: pending.marketId,
         userId: pending.userId,
+        walletAddress: pending.walletAddress,
         outcome: pending.outcome,
         stakeAmount: pending.stakeAmount,
         payout: null,
@@ -328,6 +329,7 @@ export function registerPropRoutes(app: Express): void {
       const position = await storage.createPropPosition({
         marketId,
         userId,
+        walletAddress: user.walletAddress || null,
         outcome,
         stakeAmount,
         payout: null,
@@ -459,7 +461,13 @@ export function registerPropRoutes(app: Express): void {
 
   app.get("/api/props/user/:userId/positions", async (req, res) => {
     try {
-      const positions = await storage.getPropPositionsByUser(req.params.userId);
+      const walletFilter = req.query.wallet as string | undefined;
+      let positions = await storage.getPropPositionsByUser(req.params.userId);
+
+      if (walletFilter) {
+        positions = positions.filter(p => p.walletAddress === walletFilter);
+      }
+
       const positionsWithMarket = await Promise.all(
         positions.map(async (pos) => {
           const market = await storage.getPropMarket(pos.marketId);

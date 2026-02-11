@@ -691,6 +691,7 @@ export const propPositions = pgTable("prop_positions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   marketId: varchar("market_id").notNull().references(() => propMarkets.id),
   userId: varchar("user_id").notNull().references(() => users.id),
+  walletAddress: varchar("wallet_address"),
   outcome: text("outcome").notNull(),
   stakeAmount: real("stake_amount").notNull(),
   payout: real("payout"),

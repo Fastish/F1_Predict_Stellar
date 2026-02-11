@@ -105,7 +105,15 @@ export function PortfolioSection() {
   });
 
   const { data: propPositions = [], isLoading: isLoadingPropPositions } = useQuery<PropPosition[]>({
-    queryKey: ["/api/props/user", userId, "positions"],
+    queryKey: ["/api/props/user", userId, "positions", walletAddress],
+    queryFn: async () => {
+      const url = walletAddress
+        ? `/api/props/user/${userId}/positions?wallet=${encodeURIComponent(walletAddress)}`
+        : `/api/props/user/${userId}/positions`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to fetch positions");
+      return res.json();
+    },
     enabled: !!userId,
   });
 

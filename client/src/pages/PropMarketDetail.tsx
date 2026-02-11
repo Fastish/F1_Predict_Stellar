@@ -49,6 +49,7 @@ interface PropPosition {
   id: string;
   marketId: string;
   userId: string;
+  walletAddress: string | null;
   outcome: string;
   stakeAmount: number;
   payout: number | null;
@@ -399,7 +400,9 @@ export default function PropMarketDetail() {
   const isOpen = market.status === "open";
   const isResolved = market.status === "resolved";
 
-  const userPositions = market.positions.filter((p) => p.userId === user?.id);
+  const userPositions = walletAddress
+    ? market.positions.filter((p) => p.walletAddress === walletAddress)
+    : market.positions.filter((p) => p.userId === user?.id && !p.walletAddress);
   const betAmountNum = parseFloat(betAmount) || 0;
   const canAffordBet = betAmountNum > 0 && betAmountNum <= walletUsdcBalance;
   const marketExpired = !market.expiresAt || new Date(market.expiresAt) <= new Date();
