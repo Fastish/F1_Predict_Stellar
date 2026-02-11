@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { storage } from "./storage";
 import { sendUSDCPayment } from "./stellar";
+import { createHash } from "crypto";
 
 const COINGECKO_BASE = "https://api.coingecko.com/api/v3";
 
@@ -241,7 +242,7 @@ export function registerCryptoRoutes(app: Express): void {
         outcome = priceData.price < targetPrice ? "yes" : "no";
       }
 
-      const proofData = JSON.stringify({
+      const proofPayload = {
         source: "CoinGecko API",
         apiUrl: market.resolutionSourceUrl,
         coinId,
@@ -251,7 +252,9 @@ export function registerCryptoRoutes(app: Express): void {
         outcome,
         timestamp: new Date().toISOString(),
         unixTimestamp: priceData.timestamp,
-      });
+      };
+      const proofHash = createHash("sha256").update(JSON.stringify(proofPayload)).digest("hex");
+      const proofData = JSON.stringify({ ...proofPayload, proof_hash: proofHash });
 
       const resolution = await storage.createPropResolution({
         marketId,

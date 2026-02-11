@@ -9,7 +9,7 @@ import {
   sendUSDCPayment,
   getPlatformAddress,
 } from "./stellar";
-import { randomBytes } from "crypto";
+import { randomBytes, createHash } from "crypto";
 
 interface PendingPropTransaction {
   userId: string;
@@ -390,12 +390,22 @@ export function registerPropRoutes(app: Express): void {
         }
       }
 
+      const proofHash = createHash("sha256").update(proofData).digest("hex");
+      let enrichedProofData = proofData;
+      try {
+        const parsed = JSON.parse(proofData);
+        parsed.proof_hash = proofHash;
+        enrichedProofData = JSON.stringify(parsed);
+      } catch {
+        enrichedProofData = JSON.stringify({ raw: proofData, proof_hash: proofHash });
+      }
+
       const resolution = await storage.createPropResolution({
         marketId,
         submittedBy: userId,
         claimedOutcome,
         proofType,
-        proofData,
+        proofData: enrichedProofData,
         sourceUrl: sourceUrl || null,
         verificationStatus: "pending",
         rejectionReason: null,

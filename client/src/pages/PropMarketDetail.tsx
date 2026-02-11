@@ -1348,10 +1348,11 @@ export default function PropMarketDetail() {
                         observed_data: `outcome_${resolveOutcome}_verified`,
                       },
                     };
-                    const proofJson = JSON.stringify(proofInput, null, 2);
                     const mockProofHex = Array.from(crypto.getRandomValues(new Uint8Array(64))).map(b => b.toString(16).padStart(2, "0")).join("");
+                    const proofSeed = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
                     const fullProof = JSON.stringify({
                       proof: mockProofHex,
+                      proof_hash: proofSeed,
                       public_inputs: proofInput.public_inputs,
                       verifier_key: proofType === "noir" ? "ultrahonk_vk_" + market.id.slice(0, 8) : "risc0_image_id_" + market.id.slice(0, 8),
                     });
