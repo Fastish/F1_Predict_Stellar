@@ -682,12 +682,27 @@ export default function PropMarketDetail() {
                                       <span className="text-xs font-mono break-all text-[10px]">{proofDetails.verification_key.slice(0, 64)}...</span>
                                     </div>
                                   )}
-                                  {proofDetails.proof_hash && (
-                                    <div className="flex items-start gap-2">
-                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Proof Hash:</span>
-                                      <span className="text-xs font-mono break-all text-[10px]">{proofDetails.proof_hash}</span>
-                                    </div>
-                                  )}
+                                  {proofDetails.proof_hash && (() => {
+                                    const txHash = market.positions.find(p => p.transactionHash)?.transactionHash;
+                                    return (
+                                      <div className="flex items-start gap-2">
+                                        <span className="text-xs text-muted-foreground shrink-0 w-28">Proof Hash:</span>
+                                        {txHash ? (
+                                          <a
+                                            href={`https://stellar.expert/explorer/testnet/tx/${txHash}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-xs font-mono break-all text-[10px] text-blue-600 dark:text-blue-400 hover:underline"
+                                            data-testid="link-proof-hash"
+                                          >
+                                            {proofDetails.proof_hash}
+                                          </a>
+                                        ) : (
+                                          <span className="text-xs font-mono break-all text-[10px]">{proofDetails.proof_hash}</span>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
                               )}
                             </div>
