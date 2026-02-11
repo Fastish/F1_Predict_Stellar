@@ -363,7 +363,7 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.errors });
       }
 
-      const { marketId, userId, claimedOutcome, proofType, proofData, sourceUrl, sourceEvidence } = parsed.data;
+      const { marketId, userId, claimedOutcome, proofType, proofData, sourceUrl } = parsed.data;
 
       const market = await storage.getPropMarket(marketId);
       if (!market) {
@@ -395,9 +395,8 @@ export function registerPropRoutes(app: Express): void {
         submittedBy: userId,
         claimedOutcome,
         proofType,
-        proofData: proofData || null,
+        proofData,
         sourceUrl: sourceUrl || null,
-        sourceEvidence: sourceEvidence || null,
         verificationStatus: "pending",
         rejectionReason: null,
       });

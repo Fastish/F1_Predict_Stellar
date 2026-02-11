@@ -33,7 +33,7 @@ Preferred communication style: Simple, everyday language.
 - **Users**: Account with balance, optional walletAddress for Stellar wallet linking
 - **PropMarkets**: User-created binary prediction markets with ZK-verified resolution. Includes structured resolution source fields: resolutionSource (description), resolutionSourceUrl (link), resolutionCriteriaYes (what counts as Yes), resolutionCriteriaNo (what counts as No)
 - **PropPositions**: User stakes in prop markets (yes/no sides)
-- **PropResolutions**: ZK proof submissions for market resolution. Includes sourceUrl and sourceEvidence fields for source matching validation
+- **PropResolutions**: ZK proof submissions for market resolution. proofData is required (NOT NULL). sourceUrl field for source matching validation. sourceEvidence removed - ZK proof is the evidence
 - **PropPayouts**: Winner payouts after market resolution
 
 ### Resolution Source Matching

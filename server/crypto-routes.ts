@@ -252,8 +252,6 @@ export function registerCryptoRoutes(app: Express): void {
         unixTimestamp: priceData.timestamp,
       });
 
-      const sourceEvidence = `Live price fetched from CoinGecko API: ${SUPPORTED_COINS[coinId]?.symbol || coinId.toUpperCase()} = $${priceData.price.toLocaleString()} USD at ${new Date().toISOString()}. Target was $${targetPrice.toLocaleString()}. Price is ${priceData.price > targetPrice ? "above" : priceData.price < targetPrice ? "below" : "equal to"} target.`;
-
       const resolution = await storage.createPropResolution({
         marketId,
         submittedBy: userId,
@@ -261,7 +259,6 @@ export function registerCryptoRoutes(app: Express): void {
         proofType: "api_verified",
         proofData,
         sourceUrl: market.resolutionSourceUrl,
-        sourceEvidence,
         verificationStatus: "verified",
         rejectionReason: null,
       });
@@ -303,7 +300,6 @@ export function registerCryptoRoutes(app: Express): void {
         proofData: JSON.parse(proofData),
         payoutsDistributed,
         totalPot,
-        sourceEvidence,
       });
     } catch (error) {
       console.error("Error verifying and resolving:", error);

@@ -711,9 +711,8 @@ export const propResolutions = pgTable("prop_resolutions", {
   submittedBy: varchar("submitted_by").notNull().references(() => users.id),
   claimedOutcome: text("claimed_outcome").notNull(),
   proofType: text("proof_type").notNull().default("noir"),
-  proofData: text("proof_data"),
+  proofData: text("proof_data").notNull(),
   sourceUrl: text("source_url"),
-  sourceEvidence: text("source_evidence"),
   verificationStatus: text("verification_status").notNull().default("pending"),
   rejectionReason: text("rejection_reason"),
   verifiedAt: timestamp("verified_at"),
@@ -773,9 +772,8 @@ export const submitPropResolutionSchema = z.object({
   userId: z.string(),
   claimedOutcome: z.enum(["yes", "no"]),
   proofType: z.enum(["noir", "risc_zero"]).default("noir"),
-  proofData: z.string().optional(),
+  proofData: z.string().min(1, "ZK proof data is required"),
   sourceUrl: z.string().optional(),
-  sourceEvidence: z.string().optional(),
 });
 
 // Prop Market Types
