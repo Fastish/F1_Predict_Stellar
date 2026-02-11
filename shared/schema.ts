@@ -696,6 +696,7 @@ export const propPositions = pgTable("prop_positions", {
   stakeAmount: real("stake_amount").notNull(),
   payout: real("payout"),
   status: text("status").notNull().default("active"),
+  transactionHash: varchar("transaction_hash"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

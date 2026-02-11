@@ -43,6 +43,7 @@ import {
   Zap,
   FileCheck,
   Wallet,
+  ExternalLink,
 } from "lucide-react";
 
 interface PropPosition {
@@ -54,6 +55,7 @@ interface PropPosition {
   stakeAmount: number;
   payout: number | null;
   status: string;
+  transactionHash: string | null;
   createdAt: string;
   username: string;
 }
@@ -700,6 +702,41 @@ export default function PropMarketDetail() {
                             </div>
                           </div>
                         )}
+
+                        {(() => {
+                          const txPositions = market.positions.filter(p => p.transactionHash);
+                          if (txPositions.length === 0) return null;
+                          return (
+                            <div>
+                              <p className="text-xs text-muted-foreground mb-1">Stellar Payout Transactions</p>
+                              <div className="rounded-md bg-muted p-3 space-y-2" data-testid="payout-transactions">
+                                {txPositions.map(pos => (
+                                  <div key={pos.id} className="flex items-start gap-2">
+                                    <Wallet className="h-3.5 w-3.5 text-blue-500 shrink-0 mt-0.5" />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-xs text-muted-foreground">${(pos.payout || 0).toFixed(2)} USDC</span>
+                                        <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                          {pos.outcome === market.resolvedOutcome ? "Winner" : ""}
+                                        </Badge>
+                                      </div>
+                                      <a
+                                        href={`https://stellar.expert/explorer/testnet/tx/${pos.transactionHash}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-xs text-primary underline inline-flex items-center gap-1 mt-0.5"
+                                        data-testid={`link-tx-${pos.id}`}
+                                      >
+                                        <span className="font-mono text-[10px] break-all">{pos.transactionHash}</span>
+                                        <ExternalLink className="h-3 w-3 shrink-0" />
+                                      </a>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>

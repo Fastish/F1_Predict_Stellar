@@ -281,14 +281,16 @@ export function registerCryptoRoutes(app: Express): void {
       for (const pos of winningPositions) {
         const shareOfPot = totalWinningStake > 0 ? (pos.stakeAmount / totalWinningStake) * totalPot : 0;
         const posUser = await storage.getUser(pos.userId);
+        let txHash: string | undefined;
         if (posUser) {
-          await storage.updateUserBalance(pos.userId, posUser.balance + shareOfPot);
+          await storage.updateUserBalance(posUser.id, posUser.balance + shareOfPot);
           const payoutWallet = pos.walletAddress || posUser.walletAddress;
           if (payoutWallet) {
             try {
               const payoutResult = await sendUSDCPayment(payoutWallet, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
               if (payoutResult.success) {
-                console.log(`[Payout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${payoutResult.transactionHash})`);
+                txHash = payoutResult.transactionHash;
+                console.log(`[Payout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${txHash})`);
               } else {
                 console.error(`[Payout] Failed for ${payoutWallet}: ${payoutResult.error}`);
               }
@@ -297,7 +299,7 @@ export function registerCryptoRoutes(app: Express): void {
             }
           }
         }
-        await storage.updatePropPosition(pos.id, { payout: shareOfPot, status: "won" });
+        await storage.updatePropPosition(pos.id, { payout: shareOfPot, status: "won", ...(txHash ? { transactionHash: txHash } : {}) });
         payoutsDistributed++;
       }
 

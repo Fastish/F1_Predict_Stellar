@@ -74,6 +74,7 @@ interface PropPosition {
   stakeAmount: number;
   payout: number | null;
   status: string;
+  transactionHash: string | null;
   createdAt: string;
   question: string;
   marketStatus: string;
@@ -397,7 +398,21 @@ export function PortfolioSection() {
                             </div>
                           )}
                           {pos.status === "won" && pos.payout != null && (
-                            <Badge variant="default" className="bg-green-600">Won ${pos.payout.toFixed(2)}</Badge>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Badge variant="default" className="bg-green-600">Won ${pos.payout.toFixed(2)}</Badge>
+                              {pos.transactionHash && (
+                                <a
+                                  href={`https://stellar.expert/explorer/testnet/tx/${pos.transactionHash}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[10px] text-primary underline"
+                                  data-testid={`link-portfolio-tx-${pos.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  View on Stellar
+                                </a>
+                              )}
+                            </div>
                           )}
                           {pos.status === "lost" && (
                             <Badge variant="secondary">Lost</Badge>

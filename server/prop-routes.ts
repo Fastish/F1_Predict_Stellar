@@ -428,6 +428,7 @@ export function registerPropRoutes(app: Express): void {
         for (const pos of winningPositions) {
           const shareOfPot = totalWinningStake > 0 ? (pos.stakeAmount / totalWinningStake) * totalPot : 0;
           const user = await storage.getUser(pos.userId);
+          let txHash: string | undefined;
           if (user) {
             await storage.updateUserBalance(pos.userId, user.balance + shareOfPot);
             const payoutWallet = pos.walletAddress || user.walletAddress;
@@ -435,7 +436,8 @@ export function registerPropRoutes(app: Express): void {
               try {
                 const payoutResult = await sendUSDCPayment(payoutWallet, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
                 if (payoutResult.success) {
-                  console.log(`[Payout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${payoutResult.transactionHash})`);
+                  txHash = payoutResult.transactionHash;
+                  console.log(`[Payout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${txHash})`);
                 } else {
                   console.error(`[Payout] Failed for ${payoutWallet}: ${payoutResult.error}`);
                 }
@@ -447,6 +449,7 @@ export function registerPropRoutes(app: Express): void {
           await storage.updatePropPosition(pos.id, {
             payout: shareOfPot,
             status: "won",
+            ...(txHash ? { transactionHash: txHash } : {}),
           });
         }
 
@@ -464,6 +467,61 @@ export function registerPropRoutes(app: Express): void {
     } catch (error) {
       console.error("Error submitting resolution:", error);
       res.status(500).json({ error: "Failed to submit resolution" });
+    }
+  });
+
+  app.post("/api/props/:id/retry-payouts", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      const marketId = req.params.id;
+      const market = await storage.getPropMarket(marketId);
+      if (!market) return res.status(404).json({ error: "Market not found" });
+      if (market.status !== "resolved" || !market.resolvedOutcome) {
+        return res.status(400).json({ error: "Market is not resolved" });
+      }
+      if (!userId || market.creatorId !== userId) {
+        return res.status(403).json({ error: "Only the market creator can retry payouts" });
+      }
+
+      const positions = await storage.getPropPositionsByMarket(marketId);
+      const winningPositions = positions.filter(p => p.outcome === market.resolvedOutcome);
+      const totalPot = market.totalYesStake + market.totalNoStake;
+      const totalWinningStake = winningPositions.reduce((sum, p) => sum + p.stakeAmount, 0);
+
+      const results: Array<{ positionId: string; wallet: string; amount: number; txHash?: string; error?: string }> = [];
+
+      for (const pos of winningPositions) {
+        if (pos.transactionHash) {
+          results.push({ positionId: pos.id, wallet: pos.walletAddress || "", amount: pos.payout || 0, txHash: pos.transactionHash });
+          continue;
+        }
+        const shareOfPot = totalWinningStake > 0 ? (pos.stakeAmount / totalWinningStake) * totalPot : 0;
+        const user = await storage.getUser(pos.userId);
+        const payoutWallet = pos.walletAddress || user?.walletAddress;
+        if (!payoutWallet) {
+          results.push({ positionId: pos.id, wallet: "none", amount: shareOfPot, error: "No wallet address" });
+          continue;
+        }
+        try {
+          const payoutResult = await sendUSDCPayment(payoutWallet, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
+          if (payoutResult.success) {
+            await storage.updatePropPosition(pos.id, { transactionHash: payoutResult.transactionHash });
+            console.log(`[RetryPayout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${payoutResult.transactionHash})`);
+            results.push({ positionId: pos.id, wallet: payoutWallet, amount: shareOfPot, txHash: payoutResult.transactionHash });
+          } else {
+            console.error(`[RetryPayout] Failed for ${payoutWallet}: ${payoutResult.error}`);
+            results.push({ positionId: pos.id, wallet: payoutWallet, amount: shareOfPot, error: payoutResult.error });
+          }
+        } catch (err: any) {
+          console.error("[RetryPayout] Exception:", err);
+          results.push({ positionId: pos.id, wallet: payoutWallet, amount: shareOfPot, error: err.message });
+        }
+      }
+
+      res.json({ marketId, resolvedOutcome: market.resolvedOutcome, payouts: results });
+    } catch (error) {
+      console.error("Error retrying payouts:", error);
+      res.status(500).json({ error: "Failed to retry payouts" });
     }
   });
 
