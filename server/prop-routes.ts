@@ -368,6 +368,13 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "Market is already resolved" });
       }
 
+      if (market.expiresAt && new Date(market.expiresAt) > new Date()) {
+        return res.status(400).json({
+          error: "Market has not expired yet. Resolution is not allowed until the countdown reaches zero.",
+          expiresAt: market.expiresAt,
+        });
+      }
+
       if (market.resolutionSourceUrl && sourceUrl) {
         const normalizeUrl = (url: string) => url.replace(/\/+$/, "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "");
         if (normalizeUrl(sourceUrl) !== normalizeUrl(market.resolutionSourceUrl)) {

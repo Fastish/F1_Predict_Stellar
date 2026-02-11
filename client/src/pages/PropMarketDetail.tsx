@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { Header } from "@/components/Header";
@@ -104,6 +104,55 @@ interface USDCBalanceResponse {
   address: string;
   balance: string;
   asset: string;
+}
+
+function useCountdown(expiresAt: string | null) {
+  const getTimeLeft = useCallback(() => {
+    if (!expiresAt) return null;
+    const diff = new Date(expiresAt).getTime() - Date.now();
+    if (diff <= 0) return { expired: true, days: 0, hours: 0, minutes: 0, seconds: 0, total: 0 };
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+    const minutes = Math.floor((diff / (1000 * 60)) % 60);
+    const seconds = Math.floor((diff / 1000) % 60);
+    return { expired: false, days, hours, minutes, seconds, total: diff };
+  }, [expiresAt]);
+
+  const [timeLeft, setTimeLeft] = useState(getTimeLeft);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    setTimeLeft(getTimeLeft());
+    const interval = setInterval(() => setTimeLeft(getTimeLeft()), 1000);
+    return () => clearInterval(interval);
+  }, [expiresAt, getTimeLeft]);
+
+  return timeLeft;
+}
+
+function CountdownDisplay({ expiresAt, compact }: { expiresAt: string; compact?: boolean }) {
+  const timeLeft = useCountdown(expiresAt);
+  if (!timeLeft) return null;
+
+  if (timeLeft.expired) {
+    return (
+      <span className={`font-medium text-amber-600 dark:text-amber-400 ${compact ? "text-xs" : "text-sm"}`}>
+        Expired - Ready to resolve
+      </span>
+    );
+  }
+
+  const parts: string[] = [];
+  if (timeLeft.days > 0) parts.push(`${timeLeft.days}d`);
+  if (timeLeft.hours > 0 || timeLeft.days > 0) parts.push(`${timeLeft.hours}h`);
+  parts.push(`${timeLeft.minutes}m`);
+  parts.push(`${String(timeLeft.seconds).padStart(2, "0")}s`);
+
+  return (
+    <span className={`font-mono tabular-nums ${compact ? "text-xs" : "text-sm"} font-medium`}>
+      {parts.join(" ")}
+    </span>
+  );
 }
 
 export default function PropMarketDetail() {
@@ -353,6 +402,8 @@ export default function PropMarketDetail() {
   const userPositions = market.positions.filter((p) => p.userId === user?.id);
   const betAmountNum = parseFloat(betAmount) || 0;
   const canAffordBet = betAmountNum > 0 && betAmountNum <= walletUsdcBalance;
+  const marketExpired = !market.expiresAt || new Date(market.expiresAt) <= new Date();
+  const canResolve = isOpen && marketExpired;
 
   return (
     <div className="min-h-screen bg-background">
@@ -393,9 +444,17 @@ export default function PropMarketDetail() {
               )}
 
               {market.expiresAt && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
-                  <Clock className="h-4 w-4" />
-                  <span>Expires: {new Date(market.expiresAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+                <div className="flex items-center gap-2 rounded-md border px-3 py-2 mb-3" data-testid="countdown-timer">
+                  <Clock className="h-4 w-4 text-primary shrink-0" />
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm text-muted-foreground">
+                      {new Date(market.expiresAt) > new Date() ? "Resolves in:" : "Resolution:"}
+                    </span>
+                    <CountdownDisplay expiresAt={market.expiresAt} />
+                    <span className="text-xs text-muted-foreground">
+                      ({new Date(market.expiresAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })})
+                    </span>
+                  </div>
                 </div>
               )}
 
@@ -450,15 +509,32 @@ export default function PropMarketDetail() {
                 </div>
               )}
 
-              {/* Odds Display */}
+              {/* Pool Distribution */}
               <div className="grid grid-cols-2 gap-4 mb-4">
                 <Card className="border-green-500/30">
-                  <CardContent className="p-4 text-center">
-                    <TrendingUp className="h-5 w-5 text-green-500 mx-auto mb-1" />
-                    <p className="text-sm font-medium text-green-600 dark:text-green-400">{market.outcomeYesLabel}</p>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <TrendingUp className="h-5 w-5 text-green-500" />
+                      <p className="text-sm font-medium text-green-600 dark:text-green-400">{market.outcomeYesLabel}</p>
+                    </div>
                     <p className="text-3xl font-bold tabular-nums text-green-600 dark:text-green-400">{yesPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">${market.totalYesStake.toFixed(2)} staked</p>
-                    <p className="text-xs text-muted-foreground">{market.yesPositions} positions</p>
+                    <p className="text-xs text-muted-foreground">of total pool</p>
+                    <div className="mt-2 space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Pool</span>
+                        <span className="tabular-nums font-medium">${market.totalYesStake.toFixed(2)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Bettors</span>
+                        <span className="tabular-nums font-medium">{market.yesPositions}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">$10 wins</span>
+                        <span className="tabular-nums font-medium text-green-600 dark:text-green-400">
+                          ${((totalStake + 10) * (10 / (market.totalYesStake + 10))).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
                     {isOpen && (
                       <Button
                         size="sm"
@@ -474,12 +550,29 @@ export default function PropMarketDetail() {
                 </Card>
 
                 <Card className="border-red-500/30">
-                  <CardContent className="p-4 text-center">
-                    <TrendingDown className="h-5 w-5 text-red-500 mx-auto mb-1" />
-                    <p className="text-sm font-medium text-red-600 dark:text-red-400">{market.outcomeNoLabel}</p>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <TrendingDown className="h-5 w-5 text-red-500" />
+                      <p className="text-sm font-medium text-red-600 dark:text-red-400">{market.outcomeNoLabel}</p>
+                    </div>
                     <p className="text-3xl font-bold tabular-nums text-red-600 dark:text-red-400">{noPercent}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">${market.totalNoStake.toFixed(2)} staked</p>
-                    <p className="text-xs text-muted-foreground">{market.noPositions} positions</p>
+                    <p className="text-xs text-muted-foreground">of total pool</p>
+                    <div className="mt-2 space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Pool</span>
+                        <span className="tabular-nums font-medium">${market.totalNoStake.toFixed(2)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Bettors</span>
+                        <span className="tabular-nums font-medium">{market.noPositions}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">$10 wins</span>
+                        <span className="tabular-nums font-medium text-red-600 dark:text-red-400">
+                          ${((totalStake + 10) * (10 / (market.totalNoStake + 10))).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
                     {isOpen && (
                       <Button
                         size="sm"
@@ -521,32 +614,55 @@ export default function PropMarketDetail() {
               </CardHeader>
               <CardContent>
                 <div className="flex flex-col gap-2">
-                  {userPositions.map((pos) => (
-                    <div key={pos.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
-                      <div className="flex items-center gap-2">
-                        {pos.outcome === "yes" ? (
-                          <TrendingUp className="h-4 w-4 text-green-500" />
-                        ) : (
-                          <TrendingDown className="h-4 w-4 text-red-500" />
-                        )}
-                        <span className="text-sm font-medium">
-                          {pos.outcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm tabular-nums">${pos.stakeAmount.toFixed(2)}</span>
-                        {pos.status === "won" && pos.payout && (
-                          <Badge variant="default" className="bg-green-600">Won ${pos.payout.toFixed(2)}</Badge>
-                        )}
-                        {pos.status === "lost" && (
-                          <Badge variant="secondary">Lost</Badge>
-                        )}
+                  {userPositions.map((pos) => {
+                    const sidePool = pos.outcome === "yes" ? market.totalYesStake : market.totalNoStake;
+                    const poolShare = sidePool > 0 ? (pos.stakeAmount / sidePool) * 100 : 0;
+                    const potentialPayout = sidePool > 0 ? totalStake * (pos.stakeAmount / sidePool) : 0;
+
+                    return (
+                      <div key={pos.id} className="rounded-md border p-3">
+                        <div className="flex items-center justify-between gap-4 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            {pos.outcome === "yes" ? (
+                              <TrendingUp className="h-4 w-4 text-green-500" />
+                            ) : (
+                              <TrendingDown className="h-4 w-4 text-red-500" />
+                            )}
+                            <span className="text-sm font-medium">
+                              {pos.outcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            {pos.status === "won" && pos.payout && (
+                              <Badge variant="default" className="bg-green-600">Won ${pos.payout.toFixed(2)}</Badge>
+                            )}
+                            {pos.status === "lost" && (
+                              <Badge variant="secondary">Lost</Badge>
+                            )}
+                            {pos.status === "active" && (
+                              <Badge variant="outline">Active</Badge>
+                            )}
+                          </div>
+                        </div>
                         {pos.status === "active" && (
-                          <Badge variant="outline">Active</Badge>
+                          <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                            <div>
+                              <span className="text-muted-foreground">Staked</span>
+                              <p className="font-medium tabular-nums">${pos.stakeAmount.toFixed(2)}</p>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Pool share</span>
+                              <p className="font-medium tabular-nums">{poolShare.toFixed(1)}%</p>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">If you win</span>
+                              <p className="font-medium tabular-nums text-green-600 dark:text-green-400">${potentialPayout.toFixed(2)}</p>
+                            </div>
+                          </div>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -562,8 +678,21 @@ export default function PropMarketDetail() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
+                {!marketExpired && market.expiresAt && (
+                  <div className="flex items-center gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4">
+                    <Clock className="h-5 w-5 text-amber-500 shrink-0" />
+                    <div>
+                      <p className="text-sm font-medium text-amber-700 dark:text-amber-300">Resolution locked</p>
+                      <p className="text-xs text-amber-600/80 dark:text-amber-400/80 mt-0.5">
+                        This market cannot be resolved until the countdown expires.
+                        Time remaining: <CountdownDisplay expiresAt={market.expiresAt} compact />
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {isCryptoMarket && (
-                  <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
+                  <div className="rounded-md border border-primary/20 bg-primary/5 p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <Zap className="h-4 w-4 text-primary" />
                       <span className="text-sm font-semibold">Auto-Verify with Live Price</span>
@@ -602,7 +731,7 @@ export default function PropMarketDetail() {
 
                       <Button
                         onClick={handleAutoResolve}
-                        disabled={isAutoResolving}
+                        disabled={isAutoResolving || !canResolve}
                         data-testid="button-auto-resolve"
                       >
                         {isAutoResolving ? (
@@ -627,7 +756,7 @@ export default function PropMarketDetail() {
                       ? "Or submit a manual ZK proof to resolve this market."
                       : "Submit a zero-knowledge proof to resolve this market. The proof verifies the outcome is correct without trusting any single party."}
                   </p>
-                  <Button variant="outline" onClick={() => setResolveOpen(true)} data-testid="button-submit-proof">
+                  <Button variant="outline" onClick={() => setResolveOpen(true)} disabled={!canResolve} data-testid="button-submit-proof">
                     <FileCheck className="mr-2 h-4 w-4" />
                     Submit Manual Resolution Proof
                   </Button>
@@ -794,25 +923,48 @@ export default function PropMarketDetail() {
               </div>
             )}
 
-            {market && betAmountNum > 0 && (
-              <div className="rounded-md bg-muted/50 p-3">
-                <div className="flex items-center justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">Current Odds</span>
-                  <span className="font-medium tabular-nums">
-                    {betOutcome === "yes" ? yesPercent : noPercent}%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Potential Payout</span>
-                  <span className="font-medium tabular-nums text-green-600 dark:text-green-400">
-                    ${((totalStake + betAmountNum) * (betAmountNum / ((betOutcome === "yes" ? market.totalYesStake : market.totalNoStake) + betAmountNum))).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            )}
+            {market && betAmountNum > 0 && (() => {
+              const sidePool = betOutcome === "yes" ? market.totalYesStake : market.totalNoStake;
+              const newSidePool = sidePool + betAmountNum;
+              const newTotalPool = totalStake + betAmountNum;
+              const yourSharePercent = (betAmountNum / newSidePool) * 100;
+              const potentialPayout = newTotalPool * (betAmountNum / newSidePool);
+              const profit = potentialPayout - betAmountNum;
+              const multiplier = potentialPayout / betAmountNum;
 
-            <div className="bg-blue-500/10 rounded-lg p-3 text-sm text-blue-700 dark:text-blue-300">
-              <p>You will be asked to sign a Stellar transaction to transfer ${betAmountNum.toFixed(2)} USDC from your wallet. Payouts are distributed automatically when the market resolves.</p>
+              return (
+                <div className="rounded-md border p-3 space-y-2">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Payout Breakdown</p>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Your stake</span>
+                    <span className="font-medium tabular-nums">${betAmountNum.toFixed(2)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Your share of {betOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel} pool</span>
+                    <span className="font-medium tabular-nums">{yourSharePercent.toFixed(1)}%</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Total pool after bet</span>
+                    <span className="font-medium tabular-nums">${newTotalPool.toFixed(2)}</span>
+                  </div>
+                  <div className="border-t pt-2 flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Potential payout if you win</span>
+                    <span className="font-bold tabular-nums text-green-600 dark:text-green-400">
+                      ${potentialPayout.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Profit</span>
+                    <span className="font-medium tabular-nums text-green-600 dark:text-green-400">
+                      +${profit.toFixed(2)} ({multiplier.toFixed(2)}x)
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="bg-blue-500/10 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
+              <p>You will sign a Stellar transaction to transfer ${betAmountNum.toFixed(2)} USDC. When the market resolves, the entire pool is distributed proportionally to the winning side.</p>
             </div>
           </div>
 

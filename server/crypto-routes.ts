@@ -202,6 +202,13 @@ export function registerCryptoRoutes(app: Express): void {
         return res.status(400).json({ error: "Market is already resolved" });
       }
 
+      if (market.expiresAt && new Date(market.expiresAt) > new Date()) {
+        return res.status(400).json({
+          error: "Market has not expired yet. Resolution is not allowed until the countdown reaches zero.",
+          expiresAt: market.expiresAt,
+        });
+      }
+
       if (!market.resolutionSourceUrl) {
         return res.status(400).json({ error: "Market does not have a CoinGecko resolution source URL" });
       }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,6 +45,48 @@ interface PropMarket {
   resolutionCount: number;
   yesOdds: number;
   noOdds: number;
+}
+
+function CardCountdown({ expiresAt }: { expiresAt: string }) {
+  const getTimeLeft = useCallback(() => {
+    const diff = new Date(expiresAt).getTime() - Date.now();
+    if (diff <= 0) return null;
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+    const minutes = Math.floor((diff / (1000 * 60)) % 60);
+    const seconds = Math.floor((diff / 1000) % 60);
+    return { days, hours, minutes, seconds };
+  }, [expiresAt]);
+
+  const [timeLeft, setTimeLeft] = useState(getTimeLeft);
+
+  useEffect(() => {
+    setTimeLeft(getTimeLeft());
+    const interval = setInterval(() => setTimeLeft(getTimeLeft()), 1000);
+    return () => clearInterval(interval);
+  }, [getTimeLeft]);
+
+  if (!timeLeft) {
+    return (
+      <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+        <Clock className="h-3 w-3" />
+        Ready to resolve
+      </span>
+    );
+  }
+
+  const parts: string[] = [];
+  if (timeLeft.days > 0) parts.push(`${timeLeft.days}d`);
+  if (timeLeft.hours > 0 || timeLeft.days > 0) parts.push(`${timeLeft.hours}h`);
+  parts.push(`${timeLeft.minutes}m`);
+  parts.push(`${String(timeLeft.seconds).padStart(2, "0")}s`);
+
+  return (
+    <span className="flex items-center gap-1">
+      <Clock className="h-3 w-3 text-primary" />
+      <span className="font-mono tabular-nums">{parts.join(" ")}</span>
+    </span>
+  );
 }
 
 const CATEGORIES = [
@@ -126,21 +168,23 @@ function PropMarketCard({ market }: { market: PropMarket }) {
                 <span className="tabular-nums">{market.positionCount}</span>
               </span>
             </div>
-            {market.expiresAt ? (
-              <span className="flex items-center gap-1" data-testid={`text-market-timing-${market.id}`}>
-                <Clock className="h-3 w-3 text-primary" />
-                <span className="tabular-nums">
-                  {new Date(market.expiresAt) > new Date()
-                    ? `Resolves ${new Date(market.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
-                    : `Expired ${new Date(market.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+            <span data-testid={`text-market-timing-${market.id}`}>
+              {market.expiresAt ? (
+                market.status === "resolved" ? (
+                  <span className="flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {new Date(market.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  </span>
+                ) : (
+                  <CardCountdown expiresAt={market.expiresAt} />
+                )
+              ) : (
+                <span className="flex items-center gap-1">
+                  <Zap className="h-3 w-3" />
+                  Event-based
                 </span>
-              </span>
-            ) : (
-              <span className="flex items-center gap-1" data-testid={`text-market-timing-${market.id}`}>
-                <Zap className="h-3 w-3" />
-                Event-based
-              </span>
-            )}
+              )}
+            </span>
           </div>
 
           {market.status === "resolved" && market.resolvedOutcome && (
