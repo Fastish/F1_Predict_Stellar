@@ -55,10 +55,15 @@ export default function CreatePropMarket() {
     enabled: !!userId,
   });
 
+  const toLocalDateTimeString = (date: Date) => {
+    const pad = (n: number) => n.toString().padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
   const getMinDateTime = () => {
     const now = new Date();
     now.setMinutes(now.getMinutes() + 5);
-    return now.toISOString().slice(0, 16);
+    return toLocalDateTimeString(now);
   };
 
   const handleCreate = async () => {
@@ -324,7 +329,7 @@ export default function CreatePropMarket() {
                       { label: "1 week", minutes: 10080 },
                     ].map((preset) => {
                       const presetTime = new Date(Date.now() + preset.minutes * 60 * 1000);
-                      const presetValue = presetTime.toISOString().slice(0, 16);
+                      const presetValue = toLocalDateTimeString(presetTime);
                       const isSelected = resolutionDateTime === presetValue;
                       return (
                         <Button
