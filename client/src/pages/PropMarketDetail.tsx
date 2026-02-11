@@ -65,6 +65,7 @@ interface PropResolution {
   claimedOutcome: string;
   proofType: string;
   proofData: string;
+  sourceUrl: string | null;
   verificationStatus: string;
   rejectionReason: string | null;
   verifiedAt: string | null;
@@ -136,11 +137,7 @@ function CountdownDisplay({ expiresAt, compact }: { expiresAt: string; compact?:
   if (!timeLeft) return null;
 
   if (timeLeft.expired) {
-    return (
-      <span className={`font-medium text-amber-600 dark:text-amber-400 ${compact ? "text-xs" : "text-sm"}`}>
-        Expired - Ready to resolve
-      </span>
-    );
+    return null;
   }
 
   const parts: string[] = [];
@@ -451,13 +448,33 @@ export default function PropMarketDetail() {
                 <div className="flex items-center gap-2 rounded-md border px-3 py-2 mb-3" data-testid="countdown-timer">
                   <Clock className="h-4 w-4 text-primary shrink-0" />
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm text-muted-foreground">
-                      {new Date(market.expiresAt) > new Date() ? "Resolves in:" : "Resolution:"}
-                    </span>
-                    <CountdownDisplay expiresAt={market.expiresAt} />
-                    <span className="text-xs text-muted-foreground">
-                      ({new Date(market.expiresAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })})
-                    </span>
+                    {isResolved ? (
+                      <>
+                        <span className="text-sm font-medium text-blue-600 dark:text-blue-400">Resolved</span>
+                        {market.resolvedAt && (
+                          <span className="text-xs text-muted-foreground">
+                            on {new Date(market.resolvedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                          </span>
+                        )}
+                      </>
+                    ) : new Date(market.expiresAt) > new Date() ? (
+                      <>
+                        <span className="text-sm text-muted-foreground">Resolves in:</span>
+                        <CountdownDisplay expiresAt={market.expiresAt} />
+                        <span className="text-xs text-muted-foreground">
+                          ({new Date(market.expiresAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })})
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-sm font-medium text-amber-600 dark:text-amber-400">
+                          Expired - Ready to resolve
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          ({new Date(market.expiresAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })})
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -499,19 +516,195 @@ export default function PropMarketDetail() {
                 </div>
               )}
 
-              {isResolved && market.resolvedOutcome && (
-                <div className="flex items-center gap-3 rounded-md bg-blue-500/10 border border-blue-500/20 px-4 py-3 mb-4">
-                  <Shield className="h-5 w-5 text-blue-500" />
-                  <div>
-                    <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
-                      Market Resolved via ZK Proof
-                    </p>
-                    <p className="text-sm text-blue-600/80 dark:text-blue-400/80">
-                      Winner: {market.resolvedOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
-                    </p>
+              {isResolved && market.resolvedOutcome && (() => {
+                const verifiedResolution = market.resolutions.find(r => r.verificationStatus === "verified");
+                let proofDetails: {
+                  source?: string; apiUrl?: string; coinId?: string;
+                  fetchedPrice?: number; targetPrice?: number; direction?: string;
+                  outcome?: string; timestamp?: string; unixTimestamp?: number;
+                  public_inputs?: Record<string, string>; proof_system?: string;
+                  verification_key?: string; proof_hash?: string;
+                  [key: string]: unknown;
+                } | null = null;
+                if (verifiedResolution?.proofData) {
+                  try {
+                    proofDetails = JSON.parse(verifiedResolution.proofData);
+                  } catch {
+                    proofDetails = null;
+                  }
+                }
+
+                return (
+                  <div className="rounded-md border border-blue-500/20 bg-blue-500/5 mb-4 overflow-hidden" data-testid="resolution-details">
+                    <div className="flex items-center gap-3 px-4 py-3 bg-blue-500/10">
+                      <Shield className="h-5 w-5 text-blue-500 shrink-0" />
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+                          Market Resolved via ZK Proof
+                        </p>
+                        <p className="text-sm text-blue-600/80 dark:text-blue-400/80">
+                          Winner: {market.resolvedOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
+                        </p>
+                      </div>
+                      {verifiedResolution && (
+                        <Badge variant="outline" className="text-blue-600 dark:text-blue-400 border-blue-500/30">
+                          {verifiedResolution.proofType.toUpperCase()}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {verifiedResolution && (
+                      <div className="px-4 py-3 space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-0.5">Proof Type</p>
+                            <p className="text-sm font-medium" data-testid="text-proof-type">{verifiedResolution.proofType.toUpperCase()}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-0.5">Verified At</p>
+                            <p className="text-sm font-medium" data-testid="text-verified-at">
+                              {verifiedResolution.verifiedAt
+                                ? new Date(verifiedResolution.verifiedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+                                : new Date(verifiedResolution.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-0.5">Claimed Outcome</p>
+                            <p className="text-sm font-medium" data-testid="text-claimed-outcome">
+                              {verifiedResolution.claimedOutcome === "yes" ? market.outcomeYesLabel : market.outcomeNoLabel}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-0.5">Submitted By</p>
+                            <p className="text-sm font-medium" data-testid="text-submitted-by">{verifiedResolution.submitterName}</p>
+                          </div>
+                        </div>
+
+                        {verifiedResolution.sourceUrl && (
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-0.5">Source URL</p>
+                            <a
+                              href={verifiedResolution.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-primary underline break-all"
+                              data-testid="link-proof-source-url"
+                            >
+                              {verifiedResolution.sourceUrl}
+                            </a>
+                          </div>
+                        )}
+
+                        {proofDetails && (
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Onchain Proof Data</p>
+                            <div className="rounded-md bg-muted p-3 space-y-2" data-testid="proof-onchain-data">
+                              {typeof proofDetails === "object" && (
+                                <div className="grid gap-2">
+                                  {proofDetails.source && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Source:</span>
+                                      <span className="text-xs font-medium break-all">{String(proofDetails.source)}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.apiUrl && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">API URL:</span>
+                                      <span className="text-xs font-medium break-all">{String(proofDetails.apiUrl)}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.coinId && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Coin:</span>
+                                      <span className="text-xs font-medium">{String(proofDetails.coinId)}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.fetchedPrice !== undefined && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Fetched Price:</span>
+                                      <span className="text-xs font-medium tabular-nums">${Number(proofDetails.fetchedPrice).toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.targetPrice !== undefined && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Target Price:</span>
+                                      <span className="text-xs font-medium tabular-nums">${Number(proofDetails.targetPrice).toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.direction && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Direction:</span>
+                                      <span className="text-xs font-medium">{String(proofDetails.direction)}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.outcome && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Outcome:</span>
+                                      <span className="text-xs font-medium">{String(proofDetails.outcome)}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.timestamp && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Timestamp:</span>
+                                      <span className="text-xs font-medium">{new Date(String(proofDetails.timestamp)).toLocaleString()}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.unixTimestamp && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Unix Timestamp:</span>
+                                      <span className="text-xs font-medium tabular-nums">{String(proofDetails.unixTimestamp)}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.public_inputs && (
+                                    <>
+                                      <div className="border-t border-muted-foreground/10 pt-2 mt-1">
+                                        <p className="text-xs font-semibold text-muted-foreground mb-1">Public Inputs</p>
+                                      </div>
+                                      {Object.entries(proofDetails.public_inputs).map(([key, value]) => (
+                                        <div key={key} className="flex items-start gap-2">
+                                          <span className="text-xs text-muted-foreground shrink-0 w-28">{key}:</span>
+                                          <span className="text-xs font-mono break-all">{String(value)}</span>
+                                        </div>
+                                      ))}
+                                    </>
+                                  )}
+                                  {proofDetails.proof_system && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Proof System:</span>
+                                      <span className="text-xs font-medium">{proofDetails.proof_system}</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.verification_key && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Verification Key:</span>
+                                      <span className="text-xs font-mono break-all text-[10px]">{proofDetails.verification_key.slice(0, 64)}...</span>
+                                    </div>
+                                  )}
+                                  {proofDetails.proof_hash && (
+                                    <div className="flex items-start gap-2">
+                                      <span className="text-xs text-muted-foreground shrink-0 w-28">Proof Hash:</span>
+                                      <span className="text-xs font-mono break-all text-[10px]">{proofDetails.proof_hash}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {!proofDetails && verifiedResolution.proofData && (
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Raw Proof Data</p>
+                            <div className="rounded-md bg-muted p-3">
+                              <p className="text-xs font-mono break-all text-[10px]" data-testid="text-raw-proof">{verifiedResolution.proofData.slice(0, 500)}{verifiedResolution.proofData.length > 500 ? "..." : ""}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Pool Distribution */}
               <div className="grid grid-cols-2 gap-4 mb-4">

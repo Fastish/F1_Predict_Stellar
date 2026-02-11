@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storage } from "./storage";
+import { sendUSDCPayment } from "./stellar";
 
 const COINGECKO_BASE = "https://api.coingecko.com/api/v3";
 
@@ -282,6 +283,19 @@ export function registerCryptoRoutes(app: Express): void {
         const posUser = await storage.getUser(pos.userId);
         if (posUser) {
           await storage.updateUserBalance(pos.userId, posUser.balance + shareOfPot);
+          const payoutWallet = pos.walletAddress || posUser.walletAddress;
+          if (payoutWallet) {
+            try {
+              const payoutResult = await sendUSDCPayment(payoutWallet, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
+              if (payoutResult.success) {
+                console.log(`[Payout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${payoutResult.transactionHash})`);
+              } else {
+                console.error(`[Payout] Failed for ${payoutWallet}: ${payoutResult.error}`);
+              }
+            } catch (payoutErr) {
+              console.error("[Payout] Stellar payout exception for user:", pos.userId, payoutErr);
+            }
+          }
         }
         await storage.updatePropPosition(pos.id, { payout: shareOfPot, status: "won" });
         payoutsDistributed++;

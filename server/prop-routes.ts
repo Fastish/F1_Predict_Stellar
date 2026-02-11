@@ -430,11 +430,17 @@ export function registerPropRoutes(app: Express): void {
           const user = await storage.getUser(pos.userId);
           if (user) {
             await storage.updateUserBalance(pos.userId, user.balance + shareOfPot);
-            if (user.walletAddress) {
+            const payoutWallet = pos.walletAddress || user.walletAddress;
+            if (payoutWallet) {
               try {
-                await sendUSDCPayment(user.walletAddress, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
+                const payoutResult = await sendUSDCPayment(payoutWallet, shareOfPot.toFixed(7), `win:${marketId.slice(0, 15)}`);
+                if (payoutResult.success) {
+                  console.log(`[Payout] Sent $${shareOfPot.toFixed(2)} USDC to ${payoutWallet} (tx: ${payoutResult.transactionHash})`);
+                } else {
+                  console.error(`[Payout] Failed for ${payoutWallet}: ${payoutResult.error}`);
+                }
               } catch (payoutErr) {
-                console.error("Stellar payout failed for user:", pos.userId, payoutErr);
+                console.error("[Payout] Stellar payout exception for user:", pos.userId, payoutErr);
               }
             }
           }
