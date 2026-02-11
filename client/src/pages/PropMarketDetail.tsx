@@ -405,7 +405,9 @@ export default function PropMarketDetail() {
     : market.positions.filter((p) => p.userId === user?.id && !p.walletAddress);
   const betAmountNum = parseFloat(betAmount) || 0;
   const canAffordBet = betAmountNum > 0 && betAmountNum <= walletUsdcBalance;
+  const timeExpired = market.expiresAt ? new Date(market.expiresAt) <= new Date() : false;
   const marketExpired = !market.expiresAt || new Date(market.expiresAt) <= new Date();
+  const bettingClosed = timeExpired;
   const canResolve = isOpen && marketExpired;
 
   return (
@@ -538,7 +540,7 @@ export default function PropMarketDetail() {
                         </span>
                       </div>
                     </div>
-                    {isOpen && (
+                    {isOpen && !bettingClosed && (
                       <Button
                         size="sm"
                         className="mt-3 w-full bg-green-600 hover:bg-green-700 text-white"
@@ -548,6 +550,9 @@ export default function PropMarketDetail() {
                         <DollarSign className="mr-1 h-3.5 w-3.5" />
                         Bet {market.outcomeYesLabel}
                       </Button>
+                    )}
+                    {isOpen && bettingClosed && (
+                      <p className="mt-3 text-center text-xs text-muted-foreground">Betting closed</p>
                     )}
                   </CardContent>
                 </Card>
@@ -576,7 +581,7 @@ export default function PropMarketDetail() {
                         </span>
                       </div>
                     </div>
-                    {isOpen && (
+                    {isOpen && !bettingClosed && (
                       <Button
                         size="sm"
                         className="mt-3 w-full bg-red-600 hover:bg-red-700 text-white"
@@ -586,6 +591,9 @@ export default function PropMarketDetail() {
                         <DollarSign className="mr-1 h-3.5 w-3.5" />
                         Bet {market.outcomeNoLabel}
                       </Button>
+                    )}
+                    {isOpen && bettingClosed && (
+                      <p className="mt-3 text-center text-xs text-muted-foreground">Betting closed</p>
                     )}
                   </CardContent>
                 </Card>

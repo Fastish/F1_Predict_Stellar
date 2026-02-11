@@ -164,6 +164,9 @@ export function registerPropRoutes(app: Express): void {
       if (market.status !== "open") {
         return res.status(400).json({ error: "Market is not open for trading" });
       }
+      if (market.expiresAt && new Date(market.expiresAt) <= new Date()) {
+        return res.status(400).json({ error: "This market has expired. Betting is closed." });
+      }
 
       const user = await storage.getUser(userId);
       if (!user) {
