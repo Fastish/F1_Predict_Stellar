@@ -207,16 +207,15 @@ export default function Docs() {
                   <ol className="text-xs text-muted-foreground flex flex-col gap-2">
                     <li>1. Anyone visits an open market and clicks "Submit Resolution Proof"</li>
                     <li>2. They select the claimed outcome (which side won)</li>
-                    <li>3. They choose a proof system (Noir UltraHonk or RISC Zero)</li>
+                    <li>3. The proof system used is RISC Zero</li>
                     <li>4. They paste their generated ZK proof data</li>
                     <li>5. The proof is verified (on-chain in production, auto-verified in demo)</li>
                     <li>6. If valid, the market is resolved and payouts distribute automatically</li>
                   </ol>
                 </div>
                 <div className="rounded-md bg-muted/50 border p-4">
-                  <p className="font-semibold text-foreground text-sm mb-2">Supported Proof Systems</p>
+                  <p className="font-semibold text-foreground text-sm mb-2">Proof System</p>
                   <div className="flex gap-2 flex-wrap">
-                    <Badge variant="outline">Noir (UltraHonk)</Badge>
                     <Badge variant="outline">RISC Zero</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
@@ -286,7 +285,7 @@ export default function Docs() {
                   </div>
                   <div className="rounded-md border p-3">
                     <p className="font-semibold text-foreground text-xs mb-1">ZK Proofs</p>
-                    <p className="text-xs">Noir (UltraHonk), RISC Zero, Soroban verifier contracts</p>
+                    <p className="text-xs">RISC Zero, Soroban verifier contracts</p>
                   </div>
                 </div>
               </div>

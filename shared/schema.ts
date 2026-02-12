@@ -712,7 +712,7 @@ export const propResolutions = pgTable("prop_resolutions", {
   marketId: varchar("market_id").notNull().references(() => propMarkets.id),
   submittedBy: varchar("submitted_by").notNull().references(() => users.id),
   claimedOutcome: text("claimed_outcome").notNull(),
-  proofType: text("proof_type").notNull().default("noir"),
+  proofType: text("proof_type").notNull().default("risc_zero"),
   proofData: text("proof_data").notNull(),
   sourceUrl: text("source_url"),
   verificationStatus: text("verification_status").notNull().default("pending"),
@@ -773,7 +773,7 @@ export const submitPropResolutionSchema = z.object({
   marketId: z.string(),
   userId: z.string(),
   claimedOutcome: z.enum(["yes", "no"]),
-  proofType: z.enum(["noir", "risc_zero"]).default("noir"),
+  proofType: z.enum(["risc_zero"]).default("risc_zero"),
   proofData: z.string().min(1, "ZK proof data is required"),
   sourceUrl: z.string().optional(),
 });

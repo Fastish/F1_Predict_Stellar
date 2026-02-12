@@ -170,7 +170,7 @@ export default function PropMarketDetail() {
 
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveOutcome, setResolveOutcome] = useState<"yes" | "no">("yes");
-  const [proofType, setProofType] = useState("noir");
+  const [proofType, setProofType] = useState("risc_zero");
   const [proofData, setProofData] = useState("");
   const [resolveSourceUrl, setResolveSourceUrl] = useState("");
   const [proofGenerated, setProofGenerated] = useState(false);
@@ -1356,15 +1356,10 @@ export default function PropMarketDetail() {
 
             <div>
               <label className="text-sm font-medium mb-1 block">Proof System</label>
-              <Select value={proofType} onValueChange={setProofType}>
-                <SelectTrigger data-testid="select-proof-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="noir">Noir (UltraHonk)</SelectItem>
-                  <SelectItem value="risc_zero">RISC Zero</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+                <Shield className="h-4 w-4 text-primary shrink-0" />
+                <span className="text-sm" data-testid="text-proof-type">RISC Zero</span>
+              </div>
             </div>
 
             <div className="rounded-md border p-3 space-y-3">
@@ -1376,7 +1371,7 @@ export default function PropMarketDetail() {
                   onClick={() => {
                     if (!market) return;
                     const proofInput = {
-                      circuit: proofType === "noir" ? "prophecy_market_v1" : "prophecy_risc0_v1",
+                      circuit: "prophecy_risc0_v1",
                       version: "1.0.0",
                       public_inputs: {
                         market_id: market.id,
@@ -1401,7 +1396,7 @@ export default function PropMarketDetail() {
                       proof: mockProofHex,
                       proof_hash: proofSeed,
                       public_inputs: proofInput.public_inputs,
-                      verifier_key: proofType === "noir" ? "ultrahonk_vk_" + market.id.slice(0, 8) : "risc0_image_id_" + market.id.slice(0, 8),
+                      verifier_key: "risc0_image_id_" + market.id.slice(0, 8),
                     });
                     setProofData(fullProof);
                     setProofGenerated(true);
@@ -1414,14 +1409,14 @@ export default function PropMarketDetail() {
               </div>
               {!proofGenerated && !proofData && (
                 <p className="text-xs text-muted-foreground">
-                  Click "Generate Proof" to create a {proofType === "noir" ? "Noir" : "RISC Zero"} proof for this market, or paste an existing proof below.
+                  Click "Generate Proof" to create a RISC Zero proof for this market, or paste an existing proof below.
                 </p>
               )}
               {proofGenerated && (
                 <div className="flex items-center gap-2 rounded-md bg-green-500/10 border border-green-500/20 p-2">
                   <Shield className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" />
                   <span className="text-xs text-green-700 dark:text-green-300">
-                    {proofType === "noir" ? "Noir UltraHonk" : "RISC Zero"} proof generated with market inputs
+                    RISC Zero proof generated with market inputs
                   </span>
                 </div>
               )}

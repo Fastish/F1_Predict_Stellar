@@ -175,7 +175,7 @@ Stores ZK proof submissions for market resolution.
 | `market_id` | varchar | References `prop_markets.id` |
 | `submitted_by` | varchar | References `users.id` |
 | `claimed_outcome` | text | `yes` or `no` |
-| `proof_type` | text | `noir` (Noir UltraHonk) or `risc_zero` (RISC Zero) |
+| `proof_type` | text | `risc_zero` (RISC Zero) |
 | `proof_data` | text | Full ZK proof JSON with embedded SHA-256 `proof_hash` |
 | `source_url` | text | Must match the market's `resolution_source_url` |
 | `verification_status` | text | `pending`, `verified`, `rejected` |
@@ -213,10 +213,10 @@ When a market is ready to be resolved (either the expiry time has passed for tim
 
 1. User opens the "Submit Resolution Proof" dialog
 2. Selects the claimed outcome (Yes or No)
-3. Chooses the proof system: **Noir (UltraHonk)** or **RISC Zero**
+3. The proof system is **RISC Zero** (the only supported ZK framework)
 4. Either pastes an existing ZK proof or clicks "Generate Proof" to create a demonstration proof
 5. The generated proof contains:
-   - `circuit`: Proof system identifier (e.g., `noir_ultrahonk_v1`)
+   - `circuit`: Proof system identifier (`prophecy_risc0_v1`)
    - `public_inputs`: Market ID, claimed outcome (as field element), and UNIX timestamp
    - `private_inputs`: Random resolver secret (256-bit hex) and observed data hash
    - `proof`: 512-bit hex proof string

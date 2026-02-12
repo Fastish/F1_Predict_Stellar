@@ -2,7 +2,7 @@
 
 ## Overview
 
-Prophecy Markets is a ZK prediction market platform built on Stellar blockchain for the Stellar ZK Gaming Hackathon. Users create binary prediction markets (prop markets) on any topic - crypto, sports, politics, entertainment, and more. Community members submit zero-knowledge proofs (Noir or RISC Zero) to resolve outcomes and trigger automated payouts on Stellar testnet. The platform features a modern purple/black theme with both light and dark mode support. Wallet connection is required to create markets.
+Prophecy Markets is a ZK prediction market platform built on Stellar blockchain for the Stellar ZK Gaming Hackathon. Users create binary prediction markets (prop markets) on any topic - crypto, sports, politics, entertainment, and more. Community members submit RISC Zero zero-knowledge proofs to resolve outcomes and trigger automated payouts on Stellar testnet. The platform features a modern purple/black theme with both light and dark mode support. Wallet connection is required to create markets.
 
 ## User Preferences
 
