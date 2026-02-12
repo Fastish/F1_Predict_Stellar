@@ -94,6 +94,8 @@ interface PropMarketDetail {
   noPositions: number;
   status: string;
   resolvedOutcome: string | null;
+  gameHubSessionId: number | null;
+  gameHubTxHash: string | null;
   expiresAt: string | null;
   createdAt: string;
   resolvedAt: string | null;
@@ -477,6 +479,36 @@ export default function PropMarketDetail() {
                         </span>
                       </>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {market.gameHubTxHash && (
+                <div className="rounded-md border border-purple-500/20 bg-purple-500/5 p-4 mb-4" data-testid="game-hub-info">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Zap className="h-4 w-4 text-purple-500 shrink-0" />
+                    <span className="text-sm font-semibold text-purple-600 dark:text-purple-400">Game Hub Contract</span>
+                  </div>
+                  <div className="grid gap-2">
+                    {market.gameHubSessionId && (
+                      <div className="flex items-start gap-2">
+                        <span className="text-xs text-muted-foreground shrink-0 w-24">Session ID:</span>
+                        <span className="text-xs font-mono" data-testid="text-session-id">{market.gameHubSessionId}</span>
+                      </div>
+                    )}
+                    <div className="flex items-start gap-2">
+                      <span className="text-xs text-muted-foreground shrink-0 w-24">Transaction:</span>
+                      <a
+                        href={`https://stellar.expert/explorer/testnet/tx/${market.gameHubTxHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-mono break-all text-purple-600 dark:text-purple-400 hover:underline"
+                        data-testid="link-game-hub-tx"
+                      >
+                        {market.gameHubTxHash}
+                        <ExternalLink className="inline-block ml-1 h-3 w-3" />
+                      </a>
+                    </div>
                   </div>
                 </div>
               )}

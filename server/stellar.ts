@@ -424,6 +424,92 @@ export async function ensurePlatformUSDCTrustline(): Promise<void> {
   }
 }
 
+const SOROBAN_RPC_URL = USE_TESTNET
+  ? "https://soroban-testnet.stellar.org"
+  : "https://soroban.stellar.org";
+
+const GAME_HUB_CONTRACT_ID = "CB4VZAT2U3UC6XFK3N23SKRF2NDCMP3QHJYMCHHFMZO7MRQO6DQ2EMYG";
+
+const sorobanServer = new Stellar.rpc.Server(SOROBAN_RPC_URL);
+
+export interface GameHubResult {
+  success: boolean;
+  transactionHash?: string;
+  sessionId?: number;
+  error?: string;
+}
+
+export async function invokeStartGame(
+  player1Address: string,
+  sessionId: number,
+  player1Points: number,
+  player2Points: number,
+): Promise<GameHubResult> {
+  try {
+    const secretKey = process.env.STELLAR_SECRET_KEY;
+    if (!secretKey) {
+      return { success: false, error: "Master wallet not configured" };
+    }
+
+    const sourceKeypair = Stellar.Keypair.fromSecret(secretKey);
+    const sourcePublicKey = sourceKeypair.publicKey();
+
+    const sourceAccount = await sorobanServer.getAccount(sourcePublicKey);
+
+    const contract = new Stellar.Contract(GAME_HUB_CONTRACT_ID);
+
+    const transaction = new Stellar.TransactionBuilder(sourceAccount, {
+      fee: "1000000",
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        contract.call(
+          "start_game",
+          Stellar.nativeToScVal(Stellar.Address.fromString(GAME_HUB_CONTRACT_ID), { type: "address" }),
+          Stellar.nativeToScVal(sessionId, { type: "u32" }),
+          Stellar.nativeToScVal(Stellar.Address.fromString(player1Address), { type: "address" }),
+          Stellar.nativeToScVal(Stellar.Address.fromString(sourcePublicKey), { type: "address" }),
+          Stellar.nativeToScVal(BigInt(Math.round(player1Points * 10000000)), { type: "i128" }),
+          Stellar.nativeToScVal(BigInt(Math.round(player2Points * 10000000)), { type: "i128" }),
+        )
+      )
+      .setTimeout(30)
+      .build();
+
+    const preparedTx = await sorobanServer.prepareTransaction(transaction);
+    preparedTx.sign(sourceKeypair);
+
+    const sendResponse = await sorobanServer.sendTransaction(preparedTx);
+    console.log(`[GameHub] Transaction sent, hash: ${sendResponse.hash}, status: ${sendResponse.status}`);
+
+    if (sendResponse.status === "ERROR") {
+      return { success: false, error: "Transaction rejected by network" };
+    }
+
+    let getResponse = await sorobanServer.getTransaction(sendResponse.hash);
+    const maxWait = 30;
+    let waited = 0;
+    while (getResponse.status === "NOT_FOUND" && waited < maxWait) {
+      await new Promise(r => setTimeout(r, 1000));
+      getResponse = await sorobanServer.getTransaction(sendResponse.hash);
+      waited++;
+    }
+
+    if (getResponse.status === "SUCCESS") {
+      console.log(`[GameHub] start_game confirmed, session: ${sessionId}, tx: ${sendResponse.hash}`);
+      return { success: true, transactionHash: sendResponse.hash, sessionId };
+    } else {
+      console.error(`[GameHub] Transaction failed, status: ${getResponse.status}`);
+      return { success: false, error: `Transaction status: ${getResponse.status}` };
+    }
+  } catch (error: any) {
+    console.error("[GameHub] start_game error:", error.message || error);
+    return { success: false, error: error.message || "Failed to invoke start_game" };
+  }
+}
+
+export { GAME_HUB_CONTRACT_ID };
+
 export {
   USDC_ASSET,
   USDC_ISSUER,

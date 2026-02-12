@@ -675,6 +675,7 @@ export const propMarkets = pgTable("prop_markets", {
   status: text("status").notNull().default("open"),
   resolvedOutcome: text("resolved_outcome"),
   gameHubSessionId: integer("game_hub_session_id"),
+  gameHubTxHash: varchar("game_hub_tx_hash"),
   expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   resolvedAt: timestamp("resolved_at"),

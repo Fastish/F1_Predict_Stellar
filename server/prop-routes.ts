@@ -8,6 +8,7 @@ import {
   submitSignedTransaction,
   sendUSDCPayment,
   getPlatformAddress,
+  invokeStartGame,
 } from "./stellar";
 import { randomBytes, createHash } from "crypto";
 
@@ -119,6 +120,8 @@ export function registerPropRoutes(app: Express): void {
         return res.status(404).json({ error: "User not found" });
       }
 
+      const sessionId = (Date.now() % 2147483647);
+
       const market = await storage.createPropMarket({
         creatorId,
         question,
@@ -137,9 +140,32 @@ export function registerPropRoutes(app: Express): void {
         yesPositions: 0,
         noPositions: 0,
         resolvedOutcome: null,
-        gameHubSessionId: null,
+        gameHubSessionId: sessionId,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
       });
+
+      const playerAddress = user.walletAddress || getPlatformAddress() || "";
+      if (playerAddress) {
+        try {
+          const gameResult = await invokeStartGame(
+            playerAddress,
+            sessionId,
+            stakeAmount,
+            stakeAmount,
+          );
+          if (gameResult.success && gameResult.transactionHash) {
+            await storage.updatePropMarket(market.id, {
+              gameHubTxHash: gameResult.transactionHash,
+            });
+            market.gameHubTxHash = gameResult.transactionHash;
+            console.log(`[GameHub] Market ${market.id} registered with tx: ${gameResult.transactionHash}`);
+          } else {
+            console.warn(`[GameHub] start_game failed for market ${market.id}: ${gameResult.error}`);
+          }
+        } catch (gameErr: any) {
+          console.warn(`[GameHub] start_game error for market ${market.id}:`, gameErr.message);
+        }
+      }
 
       res.json(market);
     } catch (error) {
