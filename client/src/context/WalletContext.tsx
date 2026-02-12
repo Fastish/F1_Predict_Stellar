@@ -50,6 +50,16 @@ let kitInitialized = false;
 
 async function initKit() {
   if (kitInitialized) return;
+
+  if (document.readyState !== "complete") {
+    await new Promise<void>((resolve) => {
+      window.addEventListener("load", () => resolve(), { once: true });
+      setTimeout(resolve, 3000);
+    });
+  }
+
+  await new Promise((r) => setTimeout(r, 500));
+
   try {
     const { StellarWalletsKit } = await import("@creit-tech/stellar-wallets-kit");
     const { FreighterModule: BuiltInFreighterModule } = await import("@creit-tech/stellar-wallets-kit/modules/freighter");
@@ -64,10 +74,27 @@ async function initKit() {
       async isAvailable(): Promise<boolean> {
         const parentResult = await super.isAvailable();
         if (parentResult) return true;
-        return !!(
-          (window as any).freighterApi ||
-          ((window as any).stellar && (window as any).stellar.isFreighter)
-        );
+
+        const detectExtension = () =>
+          !!(
+            (window as any).freighterApi ||
+            ((window as any).stellar && (window as any).stellar.isFreighter)
+          );
+
+        if (detectExtension()) return true;
+
+        for (let i = 0; i < 10; i++) {
+          await new Promise((r) => setTimeout(r, 200));
+          if (detectExtension()) return true;
+        }
+
+        try {
+          const freighterApi = await import("@stellar/freighter-api");
+          const result = await freighterApi.isConnected();
+          if (!result.error) return true;
+        } catch {}
+
+        return false;
       }
     }
 
@@ -160,6 +187,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const connectWallet = useCallback(async (): Promise<boolean> => {
     setIsConnecting(true);
     try {
+      const freighterReady = !!(
+        (window as any).freighterApi ||
+        ((window as any).stellar && (window as any).stellar.isFreighter)
+      );
+
+      if (freighterReady && !kitInstance) {
+        const address = await connectFreighterDirect();
+        if (address) {
+          setWalletAddress(address);
+          localStorage.setItem("stellar_wallet_address", address);
+          return true;
+        }
+      }
+
       if (kitInstance) {
         const { address } = await kitInstance.authModal();
         if (address) {
