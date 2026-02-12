@@ -220,6 +220,7 @@ export default function PropMarketDetail() {
           userId: user.id,
           outcome: betOutcome,
           stakeAmount: amount,
+          walletAddress,
         }),
       });
 

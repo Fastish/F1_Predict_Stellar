@@ -176,7 +176,7 @@ export function registerPropRoutes(app: Express): void {
 
   app.post("/api/props/:id/build-transaction", async (req, res) => {
     try {
-      const { userId, outcome, stakeAmount } = req.body;
+      const { userId, outcome, stakeAmount, walletAddress: clientWalletAddress } = req.body;
       const marketId = req.params.id;
 
       if (!userId || !outcome || !stakeAmount) {
@@ -194,11 +194,17 @@ export function registerPropRoutes(app: Express): void {
         return res.status(400).json({ error: "This market has expired. Betting is closed." });
       }
 
-      const user = await storage.getUser(userId);
+      let user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
-      if (!user.walletAddress) {
+
+      if (!user.walletAddress && clientWalletAddress) {
+        const linked = await storage.linkWallet(userId, clientWalletAddress);
+        if (linked) user = linked;
+      }
+
+      if (!user?.walletAddress) {
         return res.status(400).json({ error: "Wallet not connected. Please connect your Stellar wallet first." });
       }
 
